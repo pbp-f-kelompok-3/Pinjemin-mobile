@@ -57,7 +57,7 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const PinjeminAppBar(title: 'Transaksi'),
-      drawer: const LeftDrawer(),
+      drawer: const LeftDrawer(current: 'Transaksi'),
       body: FutureBuilder<List<RentalTransaction>>(
         future: _history,
         builder: (context, snapshot) {

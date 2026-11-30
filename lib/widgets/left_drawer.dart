@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../main.dart';
 import '../screens/barang/daftar_barang_page.dart';
+import '../screens/barang/tambah_barang_page.dart';
 import '../screens/help_center_screen.dart';
 import '../screens/kategori/browse_page.dart';
 import '../screens/lokasi/peta_barang_page.dart';
@@ -11,7 +12,9 @@ import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
 
 class LeftDrawer extends StatelessWidget {
-  const LeftDrawer({super.key});
+  const LeftDrawer({super.key, this.current});
+
+  final String? current;
 
   /// Opens [page] on top of the home screen, so drawer pages never pile up.
   static void _openFromHome(BuildContext context, Widget page) {
@@ -36,81 +39,103 @@ class LeftDrawer extends StatelessWidget {
 
     return Drawer(
       child: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    child: Text(
-                      (profile?.displayName ?? 'P')[0].toUpperCase(),
-                      style: theme.textTheme.titleMedium,
+        child: ListTileTheme(
+          selectedColor: theme.colorScheme.onPrimaryContainer,
+          selectedTileColor: theme.colorScheme.primaryContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      child: Text(
+                        (profile?.displayName ?? 'P')[0].toUpperCase(),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile?.displayName ?? 'Pinjemin',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        if (profile != null && profile.npm.isNotEmpty)
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            profile.npm,
-                            style: theme.textTheme.bodySmall!
-                                .copyWith(color: colors.mutedText),
+                            profile?.displayName ?? 'Pinjemin',
+                            style: theme.textTheme.titleMedium,
                           ),
-                      ],
+                          if (profile != null && profile.npm.isNotEmpty)
+                            Text(
+                              profile.npm,
+                              style: theme.textTheme.bodySmall!.copyWith(
+                                color: colors.mutedText,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.home_outlined),
-              title: const Text('Beranda'),
-              onTap: () => _backToHome(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: const Text('Jelajahi Barang'),
-              onTap: () => _openFromHome(context, const BrowsePage()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: const Text('Barang Saya'),
-              onTap: () => _openFromHome(context, DaftarBarangPage()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('Transaksi'),
-              onTap: () => _openFromHome(context, const DaftarTransaksiPage()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.map_outlined),
-              title: const Text('Peta Barang'),
-              onTap: () => _openFromHome(context, const PetaBarangPage()),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Profil'),
-              onTap: () => _openFromHome(context, const ProfileScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('Bantuan'),
-              onTap: () => _openFromHome(context, const HelpCenterScreen()),
-            ),
-          ],
+              const Divider(),
+              ListTile(
+                selected: current == 'Beranda',
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('Beranda'),
+                onTap: () => _backToHome(context),
+              ),
+              ListTile(
+                selected: current == 'Jelajahi Barang',
+                leading: const Icon(Icons.search),
+                title: const Text('Jelajahi Barang'),
+                onTap: () => _openFromHome(context, const BrowsePage()),
+              ),
+              ListTile(
+                selected: current == 'Barang Saya',
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: const Text('Barang Saya'),
+                onTap: () => _openFromHome(context, DaftarBarangPage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline),
+                title: const Text('Tambah Barang'),
+                onTap: () => _openFromHome(context, const TambahBarangPage()),
+              ),
+              ListTile(
+                selected: current == 'Transaksi',
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: const Text('Transaksi'),
+                onTap: () =>
+                    _openFromHome(context, const DaftarTransaksiPage()),
+              ),
+              ListTile(
+                selected: current == 'Peta Barang',
+                leading: const Icon(Icons.map_outlined),
+                title: const Text('Peta Barang'),
+                onTap: () => _openFromHome(context, const PetaBarangPage()),
+              ),
+              const Divider(),
+              ListTile(
+                selected: current == 'Profil',
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profil'),
+                onTap: () => _openFromHome(context, const ProfileScreen()),
+              ),
+              ListTile(
+                selected: current == 'Bantuan',
+                leading: const Icon(Icons.help_outline),
+                title: const Text('Bantuan'),
+                onTap: () => _openFromHome(context, const HelpCenterScreen()),
+              ),
+            ],
+          ),
         ),
       ),
     );

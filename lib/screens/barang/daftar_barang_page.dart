@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pinjemin_mobile/widgets/left_drawer.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
+
 import 'detail_barang_page.dart';
 import 'tambah_barang_page.dart';
 
@@ -69,30 +71,8 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Barang Saya',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF00897B),
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Muat ulang',
-            onPressed: _refresh,
-          ),
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: 'Tambah barang',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TambahBarangPage()),
-            ).then((_) => _refresh()),
-          ),
-        ],
-      ),
-      drawer: const LeftDrawer(),
+      appBar: const PinjeminAppBar(title: 'Barang Saya'),
+      drawer: const LeftDrawer(current: 'Barang Saya'),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _futureBarang,
         builder: (context, snapshot) {

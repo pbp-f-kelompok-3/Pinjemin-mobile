@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pinjemin_mobile/widgets/left_drawer.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
 
 /// Modul: Manajemen Kategori & Browse
 /// Penanggung jawab: Chelsea Stania Passikha (2506587876)
@@ -9,15 +10,8 @@ class BrowsePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Jelajahi Barang',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFFF57C00),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      drawer: const LeftDrawer(),
+      appBar: const PinjeminAppBar(title: 'Jelajahi Barang'),
+      drawer: const LeftDrawer(current: 'Jelajahi Barang'),
       body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

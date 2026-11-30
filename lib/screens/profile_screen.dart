@@ -31,7 +31,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal keluar. Periksa koneksi dan coba lagi.')),
+          const SnackBar(
+            content: Text('Gagal keluar. Periksa koneksi dan coba lagi.'),
+          ),
         );
       }
     } finally {
@@ -45,7 +47,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: const PinjeminAppBar(title: 'Profil'),
-      drawer: const LeftDrawer(),
+      drawer: const LeftDrawer(current: 'Profil'),
       body: profile == null
           ? const Center(child: Text('Profil belum dimuat. Coba buka lagi.'))
           : ListView(
@@ -120,7 +122,9 @@ class _ProfileHeader extends StatelessWidget {
           Text(
             details,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium!.copyWith(color: colors.mutedText),
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: colors.mutedText,
+            ),
           ),
         ],
       ],
@@ -147,9 +151,15 @@ class _CompletenessCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('Kelengkapan profil', style: theme.textTheme.titleMedium),
+                  child: Text(
+                    'Kelengkapan profil',
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
-                Text('${completeness.percent}%', style: theme.textTheme.titleMedium),
+                Text(
+                  '${completeness.percent}%',
+                  style: theme.textTheme.titleMedium,
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -169,13 +179,20 @@ class _CompletenessCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      check.done ? Icons.check_circle_outline : Icons.radio_button_unchecked,
+                      check.done
+                          ? Icons.check_circle_outline
+                          : Icons.radio_button_unchecked,
                       size: 20,
                       color: check.done ? colors.positive : colors.mutedText,
                       semanticLabel: check.done ? 'Sudah' : 'Belum',
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(check.label, style: theme.textTheme.bodyMedium)),
+                    Expanded(
+                      child: Text(
+                        check.label,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -203,13 +220,21 @@ class _AboutCard extends StatelessWidget {
           children: [
             Text('Tentang kamu', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            _InfoRow(icon: Icons.phone_outlined, label: 'WhatsApp', value: profile.phone),
+            _InfoRow(
+              icon: Icons.phone_outlined,
+              label: 'WhatsApp',
+              value: profile.phone,
+            ),
             _InfoRow(
               icon: Icons.place_outlined,
               label: 'Titik temu favorit',
               value: profile.location,
             ),
-            _InfoRow(icon: Icons.notes_outlined, label: 'Bio', value: profile.bio),
+            _InfoRow(
+              icon: Icons.notes_outlined,
+              label: 'Bio',
+              value: profile.bio,
+            ),
           ],
         ),
       ),
@@ -218,7 +243,11 @@ class _AboutCard extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -246,7 +275,9 @@ class _InfoRow extends StatelessWidget {
                 Text(
                   empty ? 'Belum diisi' : value,
                   style: empty
-                      ? theme.textTheme.bodyMedium!.copyWith(color: colors.mutedText)
+                      ? theme.textTheme.bodyMedium!.copyWith(
+                          color: colors.mutedText,
+                        )
                       : theme.textTheme.bodyMedium,
                 ),
               ],

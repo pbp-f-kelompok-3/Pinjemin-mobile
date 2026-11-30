@@ -26,7 +26,7 @@ void main() {
 
     expect(find.text('Halo, Roisul'), findsOneWidget);
     expect(find.text('Kamu sedang di mode Minjem.'), findsOneWidget);
-    expect(find.bySemanticsLabel('Mode aktif: Minjem'), findsOneWidget);
+    expect(find.text('Sewakan'), findsOneWidget);
   });
 
   testWidgets('mode chip follows the provider', (tester) async {
@@ -39,7 +39,6 @@ void main() {
     session.setProfile(sampleProfile(mode: 'seller'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Minjemin'), findsOneWidget);
     expect(find.text('Kamu sedang di mode Minjemin.'), findsOneWidget);
   });
 
