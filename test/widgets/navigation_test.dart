@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/screens/barang/daftar_barang_page.dart';
 import 'package:pinjemin_mobile/screens/help_center_screen.dart';
 import 'package:pinjemin_mobile/screens/kategori/browse_page.dart';
@@ -14,14 +16,23 @@ import '../helpers/fakes.dart';
 
 void main() {
   setUpAll(setUpTestEnvironment);
+  setUp(() => mockStoredSession(loggedIn: false));
 
-  SessionProvider sessionWith({String mode = 'renter', String fullName = 'Roisul Umam'}) =>
-      SessionProvider()..setProfile(sampleProfile(mode: mode, fullName: fullName));
+  SessionProvider sessionWith({
+    String mode = 'renter',
+    String fullName = 'Roisul Umam',
+  }) =>
+      SessionProvider()
+        ..setProfile(sampleProfile(mode: mode, fullName: fullName));
 
   testWidgets('home greets the user and shows the active mode', (tester) async {
     await pumpSettled(
       tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: sessionWith()),
+      wrapWithApp(
+        const HomeScreen(),
+        request: FakeCookieRequest(),
+        session: sessionWith(),
+      ),
     );
 
     expect(find.text('Halo, Roisul'), findsOneWidget);
@@ -33,7 +44,11 @@ void main() {
     final session = sessionWith();
     await pumpSettled(
       tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: session),
+      wrapWithApp(
+        const HomeScreen(),
+        request: FakeCookieRequest(),
+        session: session,
+      ),
     );
 
     session.setProfile(sampleProfile(mode: 'seller'));
@@ -42,7 +57,9 @@ void main() {
     expect(find.text('Kamu sedang di mode Minjemin.'), findsOneWidget);
   });
 
-  testWidgets('app bar can show a page title instead of the logo', (tester) async {
+  testWidgets('app bar can show a page title instead of the logo', (
+    tester,
+  ) async {
     await pumpSettled(
       tester,
       wrapWithApp(
@@ -56,10 +73,16 @@ void main() {
     expect(find.bySemanticsLabel('Pinjemin'), findsNothing);
   });
 
-  testWidgets('drawer shows the user and goes back to the home screen', (tester) async {
+  testWidgets('drawer shows the user and goes back to the home screen', (
+    tester,
+  ) async {
     await pumpSettled(
       tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: sessionWith()),
+      wrapWithApp(
+        const HomeScreen(),
+        request: FakeCookieRequest(),
+        session: sessionWith(),
+      ),
     );
 
     // Push a second page, then use the drawer on the home screen below it
@@ -81,8 +104,10 @@ void main() {
   });
 
   Future<void> openDrawerItem(WidgetTester tester, String label) async {
-    final transactionPageIsOpen =
-        find.byType(DaftarTransaksiPage).evaluate().isNotEmpty;
+    final transactionPageIsOpen = find
+        .byType(DaftarTransaksiPage)
+        .evaluate()
+        .isNotEmpty;
     await tester.tap(find.byTooltip('Open navigation menu').last);
     if (transactionPageIsOpen) {
       await tester.pump();
@@ -101,10 +126,16 @@ void main() {
     }
   }
 
-  testWidgets('drawer opens Profil and Bantuan without stacking pages', (tester) async {
+  testWidgets('drawer opens Profil and Bantuan without stacking pages', (
+    tester,
+  ) async {
     await pumpSettled(
       tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: sessionWith()),
+      wrapWithApp(
+        const HomeScreen(),
+        request: FakeCookieRequest(),
+        session: sessionWith(),
+      ),
     );
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
 
@@ -124,27 +155,47 @@ void main() {
   });
 
   testWidgets('drawer opens the other modules\' pages', (tester) async {
-    await pumpSettled(
-      tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: sessionWith()),
-    );
+    final client = MockClient((request) async {
+      return http.Response(
+        '[]',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+    await http.runWithClient(() async {
+      await pumpSettled(
+        tester,
+        wrapWithApp(
+          const HomeScreen(),
+          request: FakeCookieRequest(),
+          session: sessionWith(),
+        ),
+      );
 
-    final pages = {
-      'Jelajahi Barang': BrowsePage,
-      'Barang Saya': DaftarBarangPage,
-      'Transaksi': DaftarTransaksiPage,
-      'Peta Barang': PetaBarangPage,
-    };
-    for (final entry in pages.entries) {
-      await openDrawerItem(tester, entry.key);
-      expect(find.byType(entry.value), findsOneWidget, reason: entry.key);
-    }
+      final pages = {
+        'Jelajahi Barang': BrowsePage,
+        'Barang Saya': DaftarBarangPage,
+        'Transaksi': DaftarTransaksiPage,
+        'Peta Barang': PetaBarangPage,
+      };
+      for (final entry in pages.entries) {
+        await openDrawerItem(tester, entry.key);
+        expect(find.byType(entry.value), findsOneWidget, reason: entry.key);
+      }
+    }, () => client);
   });
 
-  testWidgets('Beranda in the drawer closes it on the home screen', (tester) async {
+  testWidgets('Beranda in the drawer closes it on the home screen', (
+    tester,
+  ) async {
     await pumpSettled(
       tester,
-      wrapWithApp(const HomeScreen(), request: FakeCookieRequest(), session: sessionWith()),
+      wrapWithApp(
+        const HomeScreen(),
+        request: FakeCookieRequest(),
+        session: sessionWith(),
+      ),
     );
 
     await openDrawerItem(tester, 'Beranda');

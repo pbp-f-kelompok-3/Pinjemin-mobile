@@ -30,7 +30,7 @@ void main() {
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Halo, Roisul'), findsOneWidget);
-    expect(find.text('Minjemin'), findsOneWidget);
+    expect(find.text('Kamu sedang di mode Minjemin.'), findsOneWidget);
   });
 
   testWidgets('offers a retry when the server cannot be reached', (tester) async {
