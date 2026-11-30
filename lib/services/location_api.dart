@@ -20,6 +20,53 @@ class LocationApi {
 
   void close() => _client.close();
 
+  Future<String> currentArea(LatLng point) async {
+    await _session.init();
+    final uri = Uri.parse(baseUrl).resolve('/lokasi/terkini/');
+    final request = http.Request('POST', uri)
+      ..headers['Content-Type'] = 'application/json'
+      ..headers['Accept'] = 'application/json'
+      ..body = jsonEncode({
+        'latitude': double.parse(point.latitude.toStringAsFixed(3)),
+        'longitude': double.parse(point.longitude.toStringAsFixed(3)),
+      });
+    final token = _session.cookies['csrftoken']?.value;
+    if (token != null) request.headers['X-CSRFToken'] = token;
+    if (!kIsWeb) {
+      final cookie = _session.headers['cookie'];
+      if (cookie != null) request.headers['Cookie'] = cookie;
+      request.headers['Origin'] = uri.origin;
+    }
+    try {
+      final response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is! Map<String, dynamic>) throw const FormatException();
+      if (response.statusCode != 200) {
+        throw ApiException(
+          data['error'] is String
+              ? data['error'] as String
+              : 'Nama wilayah belum dapat ditemukan. Coba lagi.',
+        );
+      }
+      final label = data['label'];
+      if (label is! String || label.trim().isEmpty || label.length > 120) {
+        throw const FormatException();
+      }
+      return label;
+    } on TimeoutException {
+      throw const ApiException(
+        'Layanan lokasi terlalu lama merespons. Coba lagi.',
+      );
+    } on http.ClientException {
+      throw const ApiException(kNetworkErrorMessage);
+    } on FormatException {
+      throw const ApiException(kBadResponseMessage);
+    }
+  }
+
   Future<List<NearbyItem>> nearby(LatLng point, int radius) => _call(
     'GET',
     '/api/barang-terdekat/',
