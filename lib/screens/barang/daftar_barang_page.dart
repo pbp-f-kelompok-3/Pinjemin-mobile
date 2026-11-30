@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pinjemin_mobile/widgets/left_drawer.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
+
+import 'tambah_barang_page.dart';
 
 /// Modul: Manajemen Barang
 /// Penanggung jawab: Fauzan Taqiy Santosa (2506607272)
@@ -37,26 +40,12 @@ class DaftarBarangPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Barang Saya',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF00897B),
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () {
-              // TODO: navigasi ke TambahBarangPage
-            },
-          ),
-        ],
-      ),
-      drawer: const LeftDrawer(),
+      appBar: const PinjeminAppBar(title: 'Barang Saya'),
+      drawer: const LeftDrawer(current: 'Barang Saya'),
       body: dummyBarang.isEmpty
           ? const Center(
-              child: Text('Belum ada barang. Tambahkan barang pertamamu!'))
+              child: Text('Belum ada barang. Tambahkan barang pertamamu!'),
+            )
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: dummyBarang.length,
@@ -72,8 +61,10 @@ class DaftarBarangPage extends StatelessWidget {
                         color: const Color(0xFF00897B).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.inventory_2,
-                          color: Color(0xFF00897B)),
+                      child: const Icon(
+                        Icons.inventory_2,
+                        color: Color(0xFF00897B),
+                      ),
                     ),
                     title: Text(
                       barang['nama'],
@@ -89,7 +80,9 @@ class DaftarBarangPage extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: barang['jenis'] == 'gratis'
                                 ? Colors.green.shade100
@@ -119,13 +112,11 @@ class DaftarBarangPage extends StatelessWidget {
               },
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          // TODO: navigasi ke TambahBarangPage
-        },
-        backgroundColor: const Color(0xFF00897B),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Tambah Barang',
-            style: TextStyle(color: Colors.white)),
+        onPressed: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const TambahBarangPage())),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Barang'),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../main.dart';
+import '../screens/barang/tambah_barang_page.dart';
 import '../services/session_provider.dart';
 
 /// App bar with the Pinjemin logo and a small chip showing the active mode.
@@ -24,8 +25,23 @@ class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
               height: 28,
               semanticLabel: 'Pinjemin',
             ),
-      actions: const [
-        Padding(padding: EdgeInsets.only(right: 16), child: ModeChip()),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TambahBarangPage()),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: PinjeminTheme.brandYellow,
+              foregroundColor: PinjeminTheme.ink,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(48, 40),
+            ),
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text('Sewakan'),
+          ),
+        ),
       ],
     );
   }

@@ -62,7 +62,7 @@ class _PetaBarangPageState extends State<PetaBarangPage> {
     final items = _items;
     return Scaffold(
       appBar: const PinjeminAppBar(title: 'Peta Barang'),
-      drawer: const LeftDrawer(),
+      drawer: const LeftDrawer(current: 'Peta Barang'),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

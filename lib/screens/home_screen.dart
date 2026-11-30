@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: const PinjeminAppBar(),
-      drawer: const LeftDrawer(),
+      drawer: const LeftDrawer(current: 'Beranda'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
         children: [

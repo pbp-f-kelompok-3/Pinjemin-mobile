@@ -18,7 +18,7 @@ class HelpCenterScreen extends StatelessWidget {
       length: 3,
       child: Scaffold(
         appBar: const PinjeminAppBar(title: 'Bantuan'),
-        drawer: const LeftDrawer(),
+        drawer: const LeftDrawer(current: 'Bantuan'),
         body: Column(
           children: [
             Material(
@@ -85,7 +85,12 @@ class _SectionTitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (subtitle != null)
-            Text(subtitle!, style: theme.textTheme.bodySmall!.copyWith(color: colors.mutedText)),
+            Text(
+              subtitle!,
+              style: theme.textTheme.bodySmall!.copyWith(
+                color: colors.mutedText,
+              ),
+            ),
           Text(title, style: theme.textTheme.titleLarge),
         ],
       ),
@@ -116,16 +121,25 @@ class _StepList extends StatelessWidget {
                       radius: 16,
                       backgroundColor: theme.colorScheme.primary,
                       foregroundColor: theme.colorScheme.onPrimary,
-                      child: Text('${i + 1}', style: theme.textTheme.labelLarge),
+                      child: Text(
+                        '${i + 1}',
+                        style: theme.textTheme.labelLarge,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(steps[i].title, style: theme.textTheme.titleMedium),
+                          Text(
+                            steps[i].title,
+                            style: theme.textTheme.titleMedium,
+                          ),
                           const SizedBox(height: 4),
-                          Text(steps[i].body, style: theme.textTheme.bodyMedium),
+                          Text(
+                            steps[i].body,
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         ],
                       ),
                     ),
@@ -152,7 +166,10 @@ class _PolicyTab extends StatelessWidget {
       children: [
         Text('Kebijakan privasi', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 4),
-        Text(policyUpdatedAt, style: theme.textTheme.bodySmall!.copyWith(color: colors.mutedText)),
+        Text(
+          policyUpdatedAt,
+          style: theme.textTheme.bodySmall!.copyWith(color: colors.mutedText),
+        ),
         const SizedBox(height: 12),
         Text(policyIntro, style: theme.textTheme.bodyLarge),
         const SizedBox(height: 24),
@@ -180,7 +197,10 @@ class _PolicyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$number. ${section.title}', style: theme.textTheme.titleMedium),
+            Text(
+              '$number. ${section.title}',
+              style: theme.textTheme.titleMedium,
+            ),
             if (section.intro != null) ...[
               const SizedBox(height: 8),
               Text(section.intro!, style: theme.textTheme.bodyMedium),
@@ -191,9 +211,13 @@ class _PolicyCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ExcludeSemantics(child: Text('•', style: theme.textTheme.bodyMedium)),
+                    ExcludeSemantics(
+                      child: Text('•', style: theme.textTheme.bodyMedium),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(point, style: theme.textTheme.bodyMedium)),
+                    Expanded(
+                      child: Text(point, style: theme.textTheme.bodyMedium),
+                    ),
                   ],
                 ),
               ),
@@ -229,7 +253,9 @@ class _FaqTab extends StatelessWidget {
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 expandedAlignment: Alignment.centerLeft,
                 title: Text(item.question, style: theme.textTheme.titleMedium),
-                children: [Text(item.answer, style: theme.textTheme.bodyMedium)],
+                children: [
+                  Text(item.answer, style: theme.textTheme.bodyMedium),
+                ],
               ),
             ),
           ),

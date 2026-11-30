@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pinjemin_mobile/widgets/left_drawer.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
 
 /// Modul: Manajemen Transaksi
 /// Penanggung jawab: Alphard Qodaruddin (2506632910)
@@ -9,15 +10,8 @@ class DaftarTransaksiPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Transaksi',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: const Color(0xFF1976D2),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      drawer: const LeftDrawer(),
+      appBar: const PinjeminAppBar(title: 'Transaksi'),
+      drawer: const LeftDrawer(current: 'Transaksi'),
       body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
