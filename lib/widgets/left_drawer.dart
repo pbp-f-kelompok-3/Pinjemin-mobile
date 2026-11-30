@@ -12,9 +12,10 @@ import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
 
 class LeftDrawer extends StatelessWidget {
-  const LeftDrawer({super.key, this.current});
+  const LeftDrawer({super.key, this.current, this.onTambahBarang});
 
   final String? current;
+  final VoidCallback? onTambahBarang;
 
   /// Opens [page] on top of the home screen, so drawer pages never pile up.
   static void _openFromHome(BuildContext context, Widget page) {
@@ -106,7 +107,14 @@ class LeftDrawer extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.add_circle_outline),
                 title: const Text('Tambah Barang'),
-                onTap: () => _openFromHome(context, const TambahBarangPage()),
+                onTap: () {
+                  if (onTambahBarang case final callback?) {
+                    Scaffold.of(context).closeDrawer();
+                    callback();
+                  } else {
+                    _openFromHome(context, const TambahBarangPage());
+                  }
+                },
               ),
               ListTile(
                 selected: current == 'Transaksi',

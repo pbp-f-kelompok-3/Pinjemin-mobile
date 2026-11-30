@@ -7,10 +7,11 @@ import '../services/session_provider.dart';
 
 /// App bar with the Pinjemin logo and a small chip showing the active mode.
 class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const PinjeminAppBar({super.key, this.title});
+  const PinjeminAppBar({super.key, this.title, this.onSewakan});
 
   /// Optional page name; the logo is shown when null.
   final String? title;
+  final VoidCallback? onSewakan;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -29,9 +30,11 @@ class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TambahBarangPage()),
-            ),
+            onPressed:
+                onSewakan ??
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TambahBarangPage()),
+                ),
             style: FilledButton.styleFrom(
               backgroundColor: PinjeminTheme.brandYellow,
               foregroundColor: PinjeminTheme.ink,
