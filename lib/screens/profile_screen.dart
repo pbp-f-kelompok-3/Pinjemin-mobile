@@ -1,15 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../main.dart';
 import '../models/profile.dart';
+import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
 
 /// The logged-in user's own profile, read from [SessionProvider].
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _loggingOut = false;
+
+  Future<void> _logout() async {
+    setState(() => _loggingOut = true);
+    final session = context.read<SessionProvider>();
+    final navigator = Navigator.of(context);
+    try {
+      await AuthService(context.read<CookieRequest>()).logout();
+      session.clear();
+      if (mounted) navigator.popUntil((route) => route.isFirst);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal keluar. Periksa koneksi dan coba lagi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +56,12 @@ class ProfileScreen extends StatelessWidget {
                 _CompletenessCard(completeness: profile.completeness),
                 const SizedBox(height: 16),
                 _AboutCard(profile: profile),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: _loggingOut ? null : _logout,
+                  icon: const Icon(Icons.logout),
+                  label: Text(_loggingOut ? 'Sedang keluar…' : 'Keluar'),
+                ),
               ],
             ),
     );

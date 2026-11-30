@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../models/profile.dart';
@@ -111,6 +115,36 @@ class AuthService {
     }
     syncCsrfHeaders();
     return Profile.fromJson(data['profile']);
+  }
+
+  /// Ends the Django session before clearing its local copy.
+  Future<void> logout({http.Client? client}) async {
+    await request.init();
+    syncCsrfHeaders();
+    final ownClient = client == null;
+    final httpClient = client ?? http.Client();
+    try {
+      final url = Uri.parse('$baseUrl/akun/logout/');
+      final outgoing = http.Request('POST', url)
+        ..followRedirects = false
+        ..headers['X-CSRFToken'] = request.cookies['csrftoken']?.value ?? '';
+      if (!kIsWeb) {
+        outgoing.headers['Origin'] = url.origin;
+        final cookie = request.headers['cookie'];
+        if (cookie != null) outgoing.headers['Cookie'] = cookie;
+      }
+      final response = await httpClient.send(outgoing).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 302 && response.statusCode != 303 && response.statusCode != 200) {
+        throw const ApiException('Gagal keluar. Coba lagi.');
+      }
+      await clearLocalSession();
+    } on TimeoutException {
+      throw const ApiException(kNetworkErrorMessage);
+    } on http.ClientException {
+      throw const ApiException(kNetworkErrorMessage);
+    } finally {
+      if (ownClient) httpClient.close();
+    }
   }
 
   /// Forgets the session on this device, including the copy in SharedPreferences.
