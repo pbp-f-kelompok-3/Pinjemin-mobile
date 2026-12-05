@@ -1,101 +1,118 @@
-# Pinjemin Mobile
+﻿# Pinjemin Mobile
 
-Pinjemin Mobile adalah aplikasi Flutter untuk pinjam dan sewa barang antar mahasiswa Universitas Indonesia. Barang yang hanya dibutuhkan sesekali, seperti kabel rol untuk acara atau koper untuk pulang, bisa dipinjam dari mahasiswa lain. Lewat Pinjemin, barang yang jarang dipakai bisa dimanfaatkan bersama. Ide ini kami bawa dari proyek web Pinjemin bertema *Sustainable Living*.
+Pinjemin Mobile adalah aplikasi Flutter untuk meminjam dan menyewakan barang antarmahasiswa Universitas Indonesia. Barang yang hanya dibutuhkan sesekali, seperti kabel rol untuk acara atau koper untuk pulang, bisa dipinjam dari mahasiswa lain. Aplikasi ini melanjutkan proyek web Pinjemin dengan tema *Sustainable Living*.
 
-Repo ini memuat beranda dan halaman untuk lima modul. Drawer mengarah ke halaman awal yang tercantum di bawah. Barang Saya masih menampilkan data contoh.
+Alurnya dimulai dari masuk dengan SSO UI. Setelah masuk, pengguna bisa melihat profil, mengelola barang dan titik penjemputan, serta membuka riwayat transaksi. Beberapa kegiatan, seperti mengubah profil atau menindaklanjuti pesanan, masih dilakukan melalui situs Pinjemin.
 
 ## Anggota Kelompok dan Pembagian Modul
 
 | NPM | Nama | Modul | Halaman awal |
 | --- | --- | --- | --- |
-| 2506620210 | Roisul Umam | Manajemen Pengguna | Masuk |
-| 2506587876 | Chelsea Stania Passikha | Manajemen Kategori | Jelajahi Barang (kerangka Kategori) |
+| 2506620210 | Roisul Umam | Manajemen Pengguna | Masuk dan Profil |
+| 2506587876 | Chelsea Stania Passikha | Manajemen Kategori | Jelajahi Barang |
 | 2506607272 | Fauzan Taqiy Santosa | Manajemen Barang | Barang Saya |
-| 2506615993 | I Nyoman Yadnya Suta Karmana | Manajemen Lokasi | Peta Barang |
+| 2506615993 | I Nyoman Yadnya Suta Karmana | Manajemen Lokasi | Lokasi Saya |
 | 2506632910 | Alphard Qodaruddin | Manajemen Transaksi | Transaksi |
 
-## Modul Aplikasi
+## Alur CRUD Tiap Modul
 
-Ini cakupan fitur yang dirancang untuk setiap modul. Penanggung jawab modul mengerjakan halaman Flutter beserta serializer dan view atau viewset Django REST Framework untuk data yang dikelolanya.
+Setiap tabel menjelaskan data yang ditambah (*Create*), dibaca (*Read*), diubah (*Update*), dan dihapus (*Delete*), beserta siapa yang bisa melakukannya. Kolom ketersediaan menunjukkan apakah operasi tersebut bisa dilakukan di aplikasi mobile atau melalui situs Pinjemin.
 
 ### Manajemen Pengguna
 
-Halaman Masuk mengikuti alur login di situs Pinjemin. Di halaman Profil, pengguna bisa melihat data akun, mengubah nomor WhatsApp, beralih antara mode Peminjam dan Pemilik Barang, atau keluar.
+Pengguna masuk dengan SSO UI melalui halaman **Masuk**. Setelah Django membuat atau memulihkan sesi, aplikasi menampilkan beranda dan menyediakan akses ke **Profil**.
+
+| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
+| --- | --- | --- | --- |
+| **Create** | Pada login SSO UI pertama, Django membuat akun dan profil dari identitas SSO. Pengguna tidak perlu mendaftar lewat formulir terpisah. | Pengguna dan sistem | Mobile dan web melalui SSO UI |
+| **Read** | Membuka **Profil** untuk melihat nama, NPM, WhatsApp, titik temu favorit, bio, mode akun, dan kelengkapan profil. Saat aplikasi dibuka kembali, Flutter memeriksa sesi dan memuat profil terbaru. | Pemilik akun | Mobile dan web |
+| **Update** | Memperbarui informasi profil seperti WhatsApp atau bio, serta beralih antara mode Peminjam dan Pemilik Barang. Nama dan NPM mengikuti data SSO UI. | Pemilik akun | Web |
+| **Delete** | Menonaktifkan akun selama tidak ada transaksi yang menghalangi. Data akun tetap tersimpan dan login SSO dapat mengaktifkan akun kembali. | Pemilik akun | Web |
+
+Tombol **Keluar** di mobile mengakhiri sesi Django dan membersihkan sesi di perangkat tanpa menghapus akun.
 
 ### Manajemen Kategori
 
-Halaman Kategori menampilkan daftar kategori barang. Admin punya halaman Kelola Kategori untuk menambah, mengganti nama, atau menghapus kategori. Kategori yang tersimpan dapat dipilih sebagai filter di katalog.
+Kategori menghubungkan inventaris pemilik dengan pengelompokan barang di katalog. Flutter sudah memakai kategori pada formulir barang, sementara halaman **Jelajahi Barang** masih berupa kerangka.
+
+| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
+| --- | --- | --- | --- |
+| **Create** | Mengisi dan menyimpan formulir kategori baru agar kategori tersebut tersedia sebagai pilihan. | Admin dengan hak superuser | Web |
+| **Read** | Melihat kategori dalam katalog web atau memilih kategori saat mengisi formulir **Tambah Barang** dan **Edit Barang**. Formulir mobile mengambil pilihan dari Django saat dimuat. | Pengunjung katalog dan pemilik barang | Web untuk katalog, mobile untuk formulir barang |
+| **Update** | Membuka formulir kategori yang sudah ada dan menyimpan perubahan, seperti mengganti namanya. | Admin dengan hak superuser | Web |
+| **Delete** | Memilih kategori lalu mengonfirmasi penghapusan melalui halaman pengelolaan kategori. | Admin dengan hak superuser | Web |
 
 ### Manajemen Barang
 
-Pengunjung bisa menyaring katalog di Jelajahi Barang dan membuka Detail Barang. Dari Barang Saya, pemilik bisa menambah, mengedit, atau menghapus barangnya. Formulir barang memuat foto, deskripsi, jenis pinjam atau sewa, dan tarif. Pilihan kategori dan titik jemput diambil dari data yang sudah tersimpan di Django.
+Dari **Barang Saya**, pemilik mengelola inventarisnya sendiri. Formulir penambahan juga dapat dibuka dari **Tambah Barang** di menu atau **+ Sewakan** di bilah atas.
+
+| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
+| --- | --- | --- | --- |
+| **Create** | Mengisi nama, deskripsi, foto utama, kategori, jenis penawaran, dan titik penjemputan. Barang sewa memerlukan tarif harian, sedangkan pinjam gratis bertarif Rp0. Lokasi dapat dipilih dari riwayat akun atau ditambahkan dari formulir. | Pemilik barang | Mobile dan web |
+| **Read** | Membuka **Barang Saya** untuk melihat inventaris akun, lalu memilih barang untuk membaca rinciannya. | Pemilik barang | Mobile dan web |
+| **Update** | Membuka **Edit Barang** dari detail untuk mengubah informasi, tarif, status penawaran, atau titik penjemputan. Foto lama dapat dipertahankan atau diganti. Django menolak perubahan jika barang terkunci oleh pesanan yang sudah dikonfirmasi. | Pemilik barang terkait | Mobile dan web |
+| **Delete** | Mengonfirmasi penghapusan dari detail barang. Django hanya mengizinkannya jika barang belum memiliki draft atau riwayat pesanan. Setelah berhasil, daftar inventaris dimuat ulang. | Pemilik barang terkait | Mobile dan web |
 
 ### Manajemen Lokasi
 
-**Peta Barang** dapat dibuka dari drawer. Cakupan modul ini adalah pencarian barang dalam radius 1 atau 2 km dari titik yang dipilih di peta, serta pengelolaan titik penjemputan di **Lokasi Tersimpan**. Setiap lokasi memiliki label, alamat, dan koordinat. Titik barang yang muncul di hasil pencarian menunjukkan lokasi perkiraan.
+**Lokasi Saya** menyimpan titik penjemputan milik akun. Titik yang tersimpan bisa dipakai kembali ketika pemilik membuat atau mengedit penawaran barang.
+
+| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
+| --- | --- | --- | --- |
+| **Create** | Memilih **Tambah lokasi**, mengisi label dan alamat, lalu menentukan koordinat dari peta atau GPS perangkat sebelum menyimpan. | Pemilik akun | Mobile dan web |
+| **Read** | Melihat daftar titik penjemputan tersimpan. Mengetuk satu lokasi di **Lokasi Saya** menampilkan nama, alamat, dan pratinjau pin. | Pemilik akun | Mobile dan web |
+| **Update** | Memilih **Edit lokasi** untuk memperbarui label, alamat, atau koordinat. Perubahan riwayat ini tidak otomatis mengubah titik yang sudah tercatat pada barang atau pesanan. | Pemilik akun | Mobile dan web |
+| **Delete** | Mengonfirmasi **Hapus lokasi**. Django menonaktifkan titik tersebut agar tidak muncul sebagai pilihan aktif, sementara titik yang sudah tercatat pada barang atau pesanan dipertahankan. | Pemilik akun | Mobile dan web |
+
+Di **Beranda**, fitur **Pilih lokasi** menampilkan nama wilayah dari posisi perangkat. Bagian **Barang di dekatmu** memakai GPS untuk membaca barang dalam radius **1 km** atau **2 km**. Hasil diperbarui ketika radius berubah dan pin menunjukkan perkiraan lokasi barang.
 
 ### Manajemen Transaksi
 
-Peminjam memilih jadwal dan durasi di Checkout, lalu melihat biaya, status pembayaran, dan titik jemput di Detail Pesanan. Pesanan sebelumnya dapat dibuka lewat Riwayat. Dari Pesanan Masuk, pemilik bisa menindaklanjuti permintaan pinjam, serah terima, dan pengembalian.
+Menu **Transaksi** di Flutter berfokus pada riwayat dan detail pesanan. Untuk membuat atau menindaklanjuti pesanan, pengguna memakai situs Pinjemin.
 
-## Peran Pengguna
+| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
+| --- | --- | --- | --- |
+| **Create** | Memilih barang dan mengisi tanggal mulai serta durasi di **Checkout**. Peminjam dapat menyimpan pesanan sebagai draft atau mengajukannya. Biaya mengikuti tarif dan durasi untuk barang sewa. | Peminjam | Web |
+| **Read** | Membuka riwayat, menyaring berdasarkan status, lalu membaca detail seperti jadwal, biaya, status pembayaran, dan titik penjemputan jika tersedia. Di web, pemilik juga dapat membuka **Pesanan Masuk**. | Peminjam dan pemilik barang terkait | Mobile untuk riwayat dan detail, web untuk riwayat dan pesanan masuk |
+| **Update** | Mengubah jadwal selama status pesanan mengizinkan. Setelah diajukan, status diperbarui melalui tindakan seperti pembayaran, pemeriksaan pesanan, serah terima, penyelesaian, atau pembatalan sesuai peran dan statusnya. Pesanan yang dibatalkan tetap tercatat. | Peminjam, pemilik barang, dan sistem sesuai tahapan | Web |
+| **Delete** | Menghapus draft pesanan milik sendiri jika syarat penghapusan terpenuhi. Pesanan yang sudah diajukan mengikuti alur pembatalan. | Peminjam | Web |
 
-| Peran | Hak akses |
-| --- | --- |
-| Tamu | Melihat beranda, menjelajahi katalog, dan membuka informasi umum barang. |
-| Peminjam | Membuat pesanan, melihat riwayat dan statusnya, serta melihat titik penjemputan untuk pesanannya. |
-| Pemilik Barang | Mengelola barang sendiri dan lokasi tersimpan, serta menindaklanjuti pesanan yang masuk. |
-| Admin | Menambah, mengubah, dan menghapus kategori barang. |
-
-Peminjam dan Pemilik Barang adalah dua mode pada akun yang sama. Hak akses setiap aksi diperiksa di Django.
+Flutter memuat riwayat dari endpoint yang tercantum di bagian integrasi. Riwayat tampil jika endpoint tersebut tersedia di server yang digunakan.
 
 ## Integrasi Flutter dan Django
 
-**Django REST Framework (DRF)** adalah pustaka di Django untuk membuat API. Flutter akan memanggil API ini untuk membaca dan memperbarui barang, lokasi, dan pesanan. Data tersebut tetap disimpan di database yang sama dengan situs web Pinjemin dari Proyek Tengah Semester.
+Flutter mengirim permintaan HTTP ke backend Pinjemin. Untuk rute akun, barang, dan lokasi tersimpan, Django menggunakan sesi pengguna untuk memeriksa hak akses. Formulir barang dikirim sebagai `multipart/form-data` agar foto bisa ikut diunggah, sedangkan data lokasi tersimpan dikirim sebagai JSON. Setelah perubahan berhasil, Flutter memperbarui data halaman dari respons atau memuat ulang daftar.
 
-Saat halaman dibuka atau pengguna menekan tombol, Flutter mengirim permintaan HTTP secara asinkron. View atau viewset di Django memeriksa hak akses, lalu membaca data atau menyimpan perubahan setelah input divalidasi oleh serializer. Flutter membaca respons JSON dari API untuk memperbarui tampilan.
+Tabel berikut mencatat rute yang digunakan klien Flutter. Rute web untuk mengelola profil, kategori, dan pesanan dijelaskan pada bagian modul masing-masing.
 
-Contohnya, saat pemilik membuka **Lokasi Tersimpan**, Flutter mengambil daftar lokasi dengan `GET /api/lokasi-penjemputan/`. Ketika pemilik memilih titik di peta dan menekan **Simpan**, Flutter mengirim label, alamat, dan koordinat lewat `POST` ke rute yang sama. Setelah Django menyimpan lokasi, Flutter menambahkannya ke daftar berdasarkan respons API. Lokasi itu juga muncul di situs Pinjemin ketika pemilik masuk dengan akun yang sama.
+| Modul | Metode dan rute | Kegunaan |
+| --- | --- | --- |
+| Pengguna | `GET /akun/api/sso/start/`, `POST /akun/api/sso/exchange/` | Memulai login SSO dan menukar tiket dengan sesi. |
+| Pengguna | `GET /akun/api/me/`, `POST /akun/logout/` | Memeriksa sesi, membaca profil, dan keluar. |
+| Kategori | `GET /barang/api/pilihan/` | Membaca opsi kategori untuk formulir barang. |
+| Barang | `GET /barang/api/`, `POST /barang/api/` | Membaca inventaris sendiri dan menambahkan barang. |
+| Barang | `GET`, `PATCH`, `DELETE /barang/api/{id}/` | Membuka detail, memperbarui, dan menghapus barang sendiri. |
+| Lokasi | `GET`, `POST /api/lokasi-penjemputan/` | Membaca daftar dan menyimpan titik penjemputan. |
+| Lokasi | `PATCH`, `DELETE /api/lokasi-penjemputan/{id}/` | Memperbarui dan menonaktifkan titik penjemputan. |
+| Lokasi | `POST /lokasi/terkini/`, `GET /api/barang-terdekat/` | Mencari nama wilayah dan barang dalam radius tertentu. |
+| Transaksi | `GET /api/pesanan/` | Rute yang diminta Flutter untuk memuat riwayat. Rute ini perlu tersedia di server yang digunakan. |
 
-### Endpoint DRF
-
-Alamat lengkap endpoint terdiri dari alamat server Django dan path API, misalnya `<alamat-server-django>/api/lokasi-penjemputan/`. Ketiga rute modul **Lokasi** sudah berjalan di Django lokal dan diuji melalui permintaan HTTP dari klien Flutter. Rute modul lain di tabel ini masih berupa rancangan integrasi.
-
-| Modul | Rute | Metode | Fungsi |
-| --- | --- | --- | --- |
-| Pengguna | `/api/akun/login/`, `/api/akun/logout/` | `POST` | Masuk dan keluar dari akun. |
-| Pengguna | `/api/akun/profil/` | `GET`, `PATCH` | Membaca atau memperbarui profil. |
-| Kategori | `/api/kategori/` | `GET`, `POST` | Melihat daftar atau menambah kategori. |
-| Kategori | `/api/kategori/{id}/` | `PATCH`, `DELETE` | Mengubah atau menghapus kategori. |
-| Barang | `/api/barang/` | `GET`, `POST` | Melihat katalog atau menambah barang. |
-| Barang | `/api/barang/{id}/` | `GET`, `PATCH`, `DELETE` | Melihat detail, mengubah, atau menghapus barang. |
-| Barang | `/api/barang/pilihan-form/` | `GET` | Mengambil pilihan kategori dan titik jemput untuk formulir barang. |
-| Lokasi | `/api/lokasi-penjemputan/` | `GET`, `POST` | Melihat atau menambah lokasi tersimpan milik akun. |
-| Lokasi | `/api/lokasi-penjemputan/{id}/` | `PATCH`, `DELETE` | Mengubah atau menghapus lokasi tersimpan. |
-| Lokasi | `/api/barang-terdekat/` | `GET` | Mencari barang berdasarkan koordinat dan radius. |
-| Transaksi | `/api/pesanan/` | `GET`, `POST` | Melihat daftar pesanan atau membuat pesanan. |
-| Transaksi | `/api/pesanan/{id}/` | `GET`, `PATCH` | Melihat detail, termasuk status pembayaran, atau memperbarui status pesanan. |
-
-### Layanan Eksternal
-
-- **SSO UI** digunakan untuk login melalui WebView di Flutter. Django memvalidasi tiket SSO dan membuat sesi untuk endpoint yang memerlukan login.
-- **OpenStreetMap** menyediakan peta dasar untuk Peta Barang dan pemilihan titik penjemputan di Flutter. Daftar barang terdekat dan lokasi tersimpan diambil dari endpoint DRF Pinjemin.
-
-
-## Tautan
-
-- [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
-- Tautan APK menyusul setelah rilis.
+**SSO UI** menangani autentikasi pengguna melalui WebView. **OpenStreetMap** menyediakan peta dasar untuk pratinjau lokasi, penempatan pin, dan pencarian barang terdekat.
 
 ## Menjalankan Aplikasi Secara Lokal
 
-Gunakan Flutter SDK yang menyertakan Dart 3.13.7 atau versi 3.x yang lebih baru, sesuai `pubspec.yaml`. Dari folder repo, jalankan perintah berikut dengan emulator Android atau perangkat yang sudah terhubung.
+Gunakan Flutter SDK yang menyertakan Dart 3.13.7 atau versi Dart 3.x yang lebih baru, sesuai `pubspec.yaml`. Dari folder repo mobile, sambungkan HP Android atau jalankan emulator, lalu jalankan:
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Untuk membuka kerangka aplikasi di Chrome, gunakan `flutter run -d chrome`.
+Untuk menguji lokasi saat ini dan pencarian barang terdekat, aktifkan lokasi perangkat dan beri izin saat diminta. Pengujian fitur yang memakai data akun juga memerlukan server Django yang menyediakan rute terkait.
 
-Server Django yang dipakai Flutter perlu menjalankan versi backend yang memuat endpoint Lokasi. Pengujian endpoint dapat dijalankan dari repo Django dengan `python manage.py test locations.test_api`. Di repo Flutter, jalankan `flutter test test/widgets/navigation_test.dart` untuk memeriksa navigasi.
+Jalankan `flutter test` untuk tes aplikasi atau `flutter test test/widgets/navigation_test.dart` untuk tes navigasi. Di repo Django, jalankan `python manage.py test locations.test_api` untuk tes API lokasi.
+
+## Tautan
+
+- [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
+- Tautan APK menyusul setelah rilis.
