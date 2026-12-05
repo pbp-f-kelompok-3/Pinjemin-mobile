@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../models/location.dart';
 import '../../services/auth_service.dart';
+import '../../services/device_location.dart';
 import '../../services/location_api.dart';
 import 'location_map.dart';
 
@@ -21,6 +22,8 @@ class _PickupLocationFormState extends State<PickupLocationForm> {
   late final TextEditingController _label;
   late final TextEditingController _address;
   LatLng? _point;
+  LatLng? _devicePoint;
+  bool _locating = false;
   bool _saving = false;
   String? _error;
 
@@ -68,6 +71,29 @@ class _PickupLocationFormState extends State<PickupLocationForm> {
     }
   }
 
+  Future<void> _useDeviceLocation() async {
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final point = await currentDeviceLocation();
+      if (!mounted) return;
+      setState(() {
+        _point = point;
+        _devicePoint = point;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Lokasi belum dapat dideteksi. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -103,10 +129,12 @@ class _PickupLocationFormState extends State<PickupLocationForm> {
             const Text('Ketuk peta untuk memilih titik penjemputan.'),
             const SizedBox(height: 8),
             LocationMap(
-              initialCenter: widget.location?.point ?? campusCenter,
+              key: ValueKey(_devicePoint),
+              initialCenter:
+                  _devicePoint ?? widget.location?.point ?? campusCenter,
               point: _point,
               onPointSelected: (point) {
-                if (_saving) return;
+                if (_saving || _locating) return;
                 FocusScope.of(context).unfocus();
                 setState(() {
                   _point = point;
@@ -115,10 +143,18 @@ class _PickupLocationFormState extends State<PickupLocationForm> {
               },
             ),
             const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _saving || _locating ? null : _useDeviceLocation,
+              icon: const Icon(Icons.my_location),
+              label: Text(
+                _locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi saya',
+              ),
+            ),
+            const SizedBox(height: 12),
             if (_error case final error?)
               Text(error, style: TextStyle(color: theme.colorScheme.error)),
             FilledButton(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _locating ? null : _save,
               child: Text(_saving ? 'Menyimpan…' : 'Simpan lokasi'),
             ),
           ],

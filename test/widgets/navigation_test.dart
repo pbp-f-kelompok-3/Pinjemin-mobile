@@ -5,7 +5,7 @@ import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/screens/barang/daftar_barang_page.dart';
 import 'package:pinjemin_mobile/screens/help_center_screen.dart';
 import 'package:pinjemin_mobile/screens/kategori/browse_page.dart';
-import 'package:pinjemin_mobile/screens/lokasi/peta_barang_page.dart';
+import 'package:pinjemin_mobile/screens/lokasi/saved_locations_page.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/profile_screen.dart';
@@ -177,7 +177,7 @@ void main() {
         'Jelajahi Barang': BrowsePage,
         'Barang Saya': DaftarBarangPage,
         'Transaksi': DaftarTransaksiPage,
-        'Peta Barang': PetaBarangPage,
+        'Lokasi Saya': SavedLocationsPage,
       };
       for (final entry in pages.entries) {
         await openDrawerItem(tester, entry.key);

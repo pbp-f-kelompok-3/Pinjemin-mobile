@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../services/device_location.dart';
 import '../services/location_api.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
+import 'lokasi/nearby_items_section.dart';
 
 /// Landing page after login. The catalogue modules plug in here later.
 class HomeScreen extends StatefulWidget {
@@ -84,33 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               error = null;
                             });
                             try {
-                              if (!await Geolocator.isLocationServiceEnabled()) {
-                                throw const ApiException(
-                                  'Aktifkan layanan lokasi perangkat dan coba lagi.',
-                                );
-                              }
-                              var permission =
-                                  await Geolocator.checkPermission();
-                              if (permission == LocationPermission.denied) {
-                                permission =
-                                    await Geolocator.requestPermission();
-                              }
-                              if (permission == LocationPermission.denied ||
-                                  permission ==
-                                      LocationPermission.deniedForever) {
-                                throw const ApiException(
-                                  'Izin lokasi ditolak. Izinkan lokasi di pengaturan aplikasi, lalu coba lagi.',
-                                );
-                              }
-                              final position =
-                                  await Geolocator.getCurrentPosition(
-                                    locationSettings: const LocationSettings(
-                                      accuracy: LocationAccuracy.high,
-                                      timeLimit: Duration(seconds: 10),
-                                    ),
-                                  );
+                              final point = await currentDeviceLocation();
+                              if (!mounted || !sheetContext.mounted) return;
                               final area = await _locationApi.currentArea(
-                                LatLng(position.latitude, position.longitude),
+                                point,
                               );
                               if (!mounted || !sheetContext.mounted) return;
                               setState(() {
@@ -202,6 +179,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 : 'Kamu sedang di mode Minjem.',
             style: theme.textTheme.bodyLarge,
           ),
+          const SizedBox(height: 24),
+          NearbyItemsSection(api: _locationApi),
         ],
       ),
     );
