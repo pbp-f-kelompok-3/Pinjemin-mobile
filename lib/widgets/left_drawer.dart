@@ -6,7 +6,7 @@ import '../screens/barang/daftar_barang_page.dart';
 import '../screens/barang/tambah_barang_page.dart';
 import '../screens/help_center_screen.dart';
 import '../screens/kategori/browse_page.dart';
-import '../screens/lokasi/peta_barang_page.dart';
+import '../screens/lokasi/saved_locations_page.dart';
 import '../screens/profile_screen.dart';
 import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
@@ -124,10 +124,10 @@ class LeftDrawer extends StatelessWidget {
                     _openFromHome(context, const DaftarTransaksiPage()),
               ),
               ListTile(
-                selected: current == 'Peta Barang',
-                leading: const Icon(Icons.map_outlined),
-                title: const Text('Peta Barang'),
-                onTap: () => _openFromHome(context, const PetaBarangPage()),
+                selected: current == 'Lokasi Saya',
+                leading: const Icon(Icons.location_on_outlined),
+                title: const Text('Lokasi Saya'),
+                onTap: () => _openFromHome(context, const SavedLocationsPage()),
               ),
               const Divider(),
               ListTile(

@@ -10,13 +10,21 @@ class LocationMap extends StatelessWidget {
   const LocationMap({
     super.key,
     required this.initialCenter,
-    required this.onPointSelected,
+    this.onPointSelected,
+    this.initialZoom = 15,
+    this.height = 280,
+    this.borderRadius = const BorderRadius.all(Radius.circular(12)),
+    this.preview = false,
     this.point,
     this.items = const [],
   });
 
   final LatLng initialCenter;
-  final ValueChanged<LatLng> onPointSelected;
+  final ValueChanged<LatLng>? onPointSelected;
+  final double initialZoom;
+  final double height;
+  final BorderRadius borderRadius;
+  final bool preview;
   final LatLng? point;
   final List<NearbyItem> items;
 
@@ -24,20 +32,22 @@ class LocationMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 280,
+      height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: borderRadius,
         child: FlutterMap(
           options: MapOptions(
             initialCenter: initialCenter,
-            initialZoom: 15,
+            initialZoom: initialZoom,
             minZoom: 4,
             maxZoom: 19,
             backgroundColor: colors.surfaceContainer,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            interactionOptions: InteractionOptions(
+              flags: preview
+                  ? InteractiveFlag.none
+                  : InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
-            onTap: (_, selected) => onPointSelected(selected),
+            onTap: (_, selected) => onPointSelected?.call(selected),
           ),
           children: [
             TileLayer(
@@ -61,11 +71,20 @@ class LocationMap extends StatelessWidget {
                 if (point case final selected?)
                   Marker(
                     point: selected,
-                    child: Icon(
-                      Icons.my_location,
-                      color: colors.tertiary,
-                      size: 31,
-                    ),
+                    child: preview
+                        ? Center(
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              child: const Icon(Icons.location_on, size: 21),
+                            ),
+                          )
+                        : Icon(
+                            Icons.my_location,
+                            color: colors.tertiary,
+                            size: 31,
+                          ),
                   ),
               ],
             ),
