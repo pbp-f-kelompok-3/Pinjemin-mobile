@@ -94,6 +94,11 @@ Map<String, dynamic> profileJson({
   String fullName = 'Roisul Umam',
   String mode = 'renter',
   bool isOnboarded = true,
+  Map<String, dynamic> reputation = const {
+    'rating': null,
+    'review_count': 0,
+    'done_count': 0,
+  },
 }) {
   final seller = mode == 'seller';
   return {
@@ -121,6 +126,7 @@ Map<String, dynamic> profileJson({
       ],
     },
     'created_at': '2026-11-01T08:00:00+07:00',
+    'reputation': reputation,
   };
 }
 

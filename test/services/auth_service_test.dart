@@ -178,4 +178,47 @@ void main() {
       expect(request.cookies, isNotEmpty);
     });
   });
+
+  group('fetchProfile', () {
+    test('returns the latest profile with its reputation', () async {
+      mockStoredSession();
+      final request = FakeCookieRequest(responders: {
+        'GET /akun/api/me/': (_) => {
+              'status': true,
+              'profile': profileJson(
+                reputation: {'rating': 4.5, 'review_count': 2, 'done_count': 3},
+              ),
+            },
+      });
+
+      final profile = await AuthService(request).fetchProfile();
+
+      expect(profile.reputation.rating, 4.5);
+      expect(request.calls.single.url, api('/akun/api/me/'));
+    });
+
+    test('treats a refusal as an expired session', () async {
+      mockStoredSession();
+      final request = FakeCookieRequest(responders: {
+        'GET /akun/api/me/': (_) => {'status': false, 'message': 'Sesi kamu berakhir.'},
+      });
+
+      await expectLater(
+        AuthService(request).fetchProfile(),
+        throwsA(isA<SessionExpiredException>()),
+      );
+    });
+
+    test('maps a network failure to a friendly message', () async {
+      mockStoredSession();
+      final request = FakeCookieRequest(responders: {
+        'GET /akun/api/me/': (_) => throw const SocketException('offline'),
+      });
+
+      await expectLater(
+        AuthService(request).fetchProfile(),
+        throwsApiException(kNetworkErrorMessage),
+      );
+    });
+  });
 }

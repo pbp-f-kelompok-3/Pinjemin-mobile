@@ -144,6 +144,14 @@ class AuthService {
     return Profile.fromJson(data['profile']);
   }
 
+  /// Reads the profile again, for example to pick up new reviews.
+  Future<Profile> fetchProfile() async {
+    final data = await _call(() => request.get('$baseUrl/akun/api/me/'));
+    // The endpoint only answers false when the session is gone
+    if (data['status'] != true) throw const SessionExpiredException();
+    return Profile.fromJson(data['profile']);
+  }
+
   /// Ends the Django session before clearing its local copy.
   Future<void> logout({http.Client? client}) async {
     await request.init();

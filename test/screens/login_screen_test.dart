@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pinjemin_mobile/screens/login_screen.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
-import 'package:pinjemin_mobile/widgets/soft_blobs.dart';
 
 import '../helpers/fakes.dart';
 
@@ -32,7 +31,11 @@ void main() {
       wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
     );
 
-    expect(find.byType(SoftBlobs), findsOneWidget);
+    // A plain page: no decorative shapes behind the content
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).body,
+      isA<SafeArea>(),
+    );
     expect(find.bySemanticsLabel('Pinjemin'), findsOneWidget);
     expect(find.text('Masuk ke Pinjemin'), findsOneWidget);
     expect(find.text('Masuk dengan SSO UI'), findsOneWidget);
@@ -102,6 +105,46 @@ void main() {
       expect(find.byType(LoginScreen), findsNothing);
     },
   );
+
+  testWidgets('a new account goes back to the first route to onboard', (
+    tester,
+  ) async {
+    final session = SessionProvider();
+    final request = serverWith(
+      exchange: (_) => {
+        'status': true,
+        'profile': profileJson(isOnboarded: false),
+      },
+    );
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        const Scaffold(body: Text('Home')),
+        request: request,
+        session: session,
+      ),
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Public detail')),
+      ),
+    );
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginScreen(launchSso: (_, _, _) async => 'ST-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Masuk dengan SSO UI'));
+    await tester.pumpAndSettle();
+
+    expect(session.profile!.isOnboarded, isFalse);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Public detail'), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
+  });
 
   testWidgets('closing the SSO page leaves the user on the login screen', (
     tester,
