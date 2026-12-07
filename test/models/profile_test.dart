@@ -39,6 +39,54 @@ void main() {
       });
     });
 
+    test('fromJson reads the reputation', () {
+      final profile = Profile.fromJson(
+        profileJson(reputation: {'rating': 4.3, 'review_count': 12, 'done_count': 8}),
+      );
+
+      expect(profile.reputation.rating, 4.3);
+      expect(profile.reputation.reviewCount, 12);
+      expect(profile.reputation.doneCount, 8);
+      expect(profile.reputation.hasActivity, isTrue);
+    });
+
+    test('a new account has an empty reputation', () {
+      final reputation = sampleProfile().reputation;
+
+      expect(reputation.rating, isNull);
+      expect(reputation.reviewCount, 0);
+      expect(reputation.doneCount, 0);
+      expect(reputation.hasActivity, isFalse);
+    });
+
+    test('a finished rental without a review still counts as activity', () {
+      final profile = Profile.fromJson(
+        profileJson(reputation: {'rating': null, 'review_count': 0, 'done_count': 1}),
+      );
+
+      expect(profile.reputation.rating, isNull);
+      expect(profile.reputation.hasActivity, isTrue);
+    });
+
+    test('a whole-number rating is read as a double', () {
+      final profile = Profile.fromJson(
+        profileJson(reputation: {'rating': 4, 'review_count': 1, 'done_count': 1}),
+      );
+
+      expect(profile.reputation.rating, 4.0);
+    });
+
+    test('a server without the reputation field gives an empty one', () {
+      final profile = Profile.fromJson(profileJson()..remove('reputation'));
+
+      expect(profile.reputation.hasActivity, isFalse);
+      expect(profile.toJson()['reputation'], {
+        'rating': null,
+        'review_count': 0,
+        'done_count': 0,
+      });
+    });
+
     test('displayName and firstName use the full name', () {
       final profile = sampleProfile(fullName: '  Roisul   Umam ');
       expect(profile.displayName, 'Roisul   Umam');

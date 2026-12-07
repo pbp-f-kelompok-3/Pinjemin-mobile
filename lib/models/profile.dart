@@ -23,6 +23,7 @@ class Profile {
     required this.isOnboarded,
     required this.completeness,
     required this.createdAt,
+    this.reputation = const Reputation(),
   });
 
   final int id;
@@ -41,6 +42,7 @@ class Profile {
   final bool isOnboarded;
   final Completeness completeness;
   final DateTime createdAt;
+  final Reputation reputation;
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
         id: json['id'],
@@ -59,6 +61,7 @@ class Profile {
         isOnboarded: json['is_onboarded'],
         completeness: Completeness.fromJson(json['completeness']),
         createdAt: DateTime.parse(json['created_at']),
+        reputation: Reputation.fromJson(json['reputation']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -78,6 +81,7 @@ class Profile {
         'is_onboarded': isOnboarded,
         'completeness': completeness.toJson(),
         'created_at': createdAt.toIso8601String(),
+        'reputation': reputation.toJson(),
       };
 
   /// Name shown in the UI; SSO accounts always have a username, not always a full name.
@@ -102,6 +106,35 @@ class Completeness {
   Map<String, dynamic> toJson() => {
         'percent': percent,
         'checks': checks.map((x) => x.toJson()).toList(),
+      };
+}
+
+/// Owner reputation from reviews on finished rentals, computed by the server.
+class Reputation {
+  const Reputation({this.rating, this.reviewCount = 0, this.doneCount = 0});
+
+  /// Average stars, already rounded half up to one decimal by the server.
+  /// Null before the first review.
+  final double? rating;
+  final int reviewCount;
+  final int doneCount;
+
+  /// False for a new account, which shows an empty state instead of zeros.
+  bool get hasActivity => reviewCount > 0 || doneCount > 0;
+
+  /// Accepts a missing object too, as sent by a server older than this field.
+  factory Reputation.fromJson(Map<String, dynamic>? json) => json == null
+      ? const Reputation()
+      : Reputation(
+          rating: (json['rating'] as num?)?.toDouble(),
+          reviewCount: json['review_count'] as int? ?? 0,
+          doneCount: json['done_count'] as int? ?? 0,
+        );
+
+  Map<String, dynamic> toJson() => {
+        'rating': rating,
+        'review_count': reviewCount,
+        'done_count': doneCount,
       };
 }
 
