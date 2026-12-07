@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../main.dart';
 import '../screens/barang/tambah_barang_page.dart';
+import '../screens/login_screen.dart';
 import '../services/session_provider.dart';
 
 /// App bar with the Pinjemin logo and a small chip showing the active mode.
@@ -18,6 +19,7 @@ class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final signedIn = context.watch<SessionProvider>().isLoggedIn;
     return AppBar(
       title: title != null
           ? Text(title!)
@@ -30,19 +32,27 @@ class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: FilledButton.icon(
-            onPressed:
-                onSewakan ??
-                () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const TambahBarangPage()),
-                ),
+            onPressed: !signedIn
+                ? () => openLogin(context)
+                : () => requireSession(
+                    context,
+                    onSewakan ??
+                        () {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const TambahBarangPage(),
+                            ),
+                          );
+                        },
+                  ),
             style: FilledButton.styleFrom(
               backgroundColor: PinjeminTheme.brandYellow,
               foregroundColor: PinjeminTheme.ink,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               minimumSize: const Size(48, 40),
             ),
-            icon: const Icon(Icons.add, size: 20),
-            label: const Text('Sewakan'),
+            icon: Icon(signedIn ? Icons.add : Icons.login, size: 20),
+            label: Text(signedIn ? 'Sewakan' : 'Masuk'),
           ),
         ),
       ],

@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pbp_django_auth/pbp_django_auth.dart';
-import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
-import '../../services/barang_api.dart';
-import '../../services/session_provider.dart';
 
 String barangStatusLabel(String status) => switch (status) {
   'aktif' => 'Aktif',
@@ -53,9 +49,6 @@ class BarangLoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final expired =
-        error is BarangApiException &&
-        (error as BarangApiException).sessionExpired;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -68,21 +61,10 @@ class BarangLoadError extends StatelessWidget {
                   : 'Gagal memuat data barang.',
               textAlign: TextAlign.center,
             ),
-            TextButton(
-              onPressed: expired ? () => loginUlangBarang(context) : onRetry,
-              child: Text(expired ? 'Masuk lagi' : 'Coba lagi'),
-            ),
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
         ),
       ),
     );
   }
-}
-
-Future<void> loginUlangBarang(BuildContext context) async {
-  final session = context.read<SessionProvider>();
-  await AuthService(context.read<CookieRequest>()).clearLocalSession();
-  if (!context.mounted) return;
-  session.clear();
-  Navigator.of(context).popUntil((route) => route.isFirst);
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/private_request.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -32,7 +33,7 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
     super.initState();
     _ownsApi = widget.api == null;
     _api = widget.api ?? TransactionApi(context.read<CookieRequest>());
-    _history = _api.history();
+    _history = privateRequest(context, _api.history);
   }
 
   @override
@@ -41,7 +42,7 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _history = _api.history());
+  void _reload() => setState(() => _history = privateRequest(context, _api.history));
 
   List<RentalTransaction> _filtered(List<RentalTransaction> transactions) =>
       transactions.where((transaction) {
@@ -78,7 +79,7 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
           final visible = _filtered(transactions);
           return RefreshIndicator(
             onRefresh: () async {
-              final future = _api.history();
+              final future = privateRequest(context, _api.history);
               setState(() => _history = future);
               try {
                 await future;

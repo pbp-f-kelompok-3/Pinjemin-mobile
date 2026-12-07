@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../catalog/catalog_api.dart';
+import '../catalog/catalog_section.dart';
 import '../services/auth_service.dart';
 import '../services/device_location.dart';
 import '../services/location_api.dart';
@@ -10,9 +12,10 @@ import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
 import 'lokasi/nearby_items_section.dart';
 
-/// Landing page after login. The catalogue modules plug in here later.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.catalogApi});
+
+  final CatalogApi? catalogApi;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -20,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final LocationApi _locationApi;
+  final _catalog = GlobalKey<CatalogSectionState>();
   String? _area;
   DateTime? _detectedAt;
 
@@ -152,36 +156,46 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: const PinjeminAppBar(),
       drawer: const LeftDrawer(current: 'Beranda'),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-        children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.location_on_outlined),
-              title: Text(
-                _area ?? 'Pilih lokasi',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await _catalog.currentState?.refresh();
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: Text(
+                  _area ?? 'Pilih lokasi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.keyboard_arrow_down),
+                onTap: _showLocation,
               ),
-              trailing: const Icon(Icons.keyboard_arrow_down),
-              onTap: _showLocation,
             ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Halo, ${session.profile?.firstName ?? ''}',
-            style: theme.textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            session.isSeller
-                ? 'Kamu sedang di mode Minjemin.'
-                : 'Kamu sedang di mode Minjem.',
-            style: theme.textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 24),
-          NearbyItemsSection(api: _locationApi),
-        ],
+            const SizedBox(height: 24),
+            if (session.isLoggedIn) ...[
+              Text(
+                'Halo, ${session.profile?.firstName ?? ''}',
+                style: theme.textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                session.isSeller
+                    ? 'Kamu sedang di mode Minjemin.'
+                    : 'Kamu sedang di mode Minjem.',
+                style: theme.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 24),
+            ],
+            NearbyItemsSection(api: _locationApi),
+            const SizedBox(height: 24),
+            CatalogSection(key: _catalog, api: widget.catalogApi),
+          ],
+        ),
       ),
     );
   }

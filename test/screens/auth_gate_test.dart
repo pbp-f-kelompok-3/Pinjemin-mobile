@@ -1,65 +1,125 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:provider/provider.dart';
+import 'package:pinjemin_mobile/services/session_provider.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/main.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/login_screen.dart';
 
+import '../catalog/fixtures.dart';
 import '../helpers/fakes.dart';
 
 void main() {
   setUpAll(setUpTestEnvironment);
 
-  testWidgets('shows a spinner, then the login screen without a session', (tester) async {
-    mockStoredSession(loggedIn: false);
-    await tester.pumpWidget(PinjeminApp(request: FakeCookieRequest()));
+  SessionProvider session(WidgetTester tester) =>
+      tester.element(find.byType(HomeScreen)).read<SessionProvider>();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginScreen), findsOneWidget);
-  });
-
-  testWidgets('opens the home screen when the stored session is valid', (tester) async {
-    mockStoredSession();
-    final request = FakeCookieRequest(responders: {
-      'GET /akun/api/me/': (_) => {'status': true, 'profile': profileJson(mode: 'seller')},
-    });
-
-    await pumpSettled(tester, PinjeminApp(request: request));
-
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Halo, Roisul'), findsOneWidget);
-    expect(find.text('Kamu sedang di mode Minjemin.'), findsOneWidget);
-  });
-
-  testWidgets('offers a retry when the server cannot be reached', (tester) async {
-    mockStoredSession();
-    var attempts = 0;
-    final request = FakeCookieRequest(responders: {
-      'GET /akun/api/me/': (_) {
-        attempts++;
-        if (attempts == 1) throw const SocketException('offline');
-        return {'status': true, 'profile': profileJson()};
+  Future<void> pumpApp(WidgetTester tester, FakeCookieRequest request) {
+    return http.runWithClient(
+      () async {
+        await tester.pumpWidget(PinjeminApp(request: request));
+        expect(find.byType(HomeScreen), findsOneWidget);
+        final scroll = find
+            .descendant(
+              of: find.byType(RefreshIndicator),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        expect(find.text('Barang di dekatmu'), findsOneWidget);
+        expect(find.text('Barang 7').hitTestable(), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Barang 7'),
+          180,
+          scrollable: scroll,
+        );
+        await tester.pumpAndSettle();
       },
-    });
+      () => MockClient((request) async {
+        expect(request.url.path, catalogPath);
+        expect(request.headers.containsKey('cookie'), isFalse);
+        return page([7]);
+      }),
+    );
+  }
 
-    await pumpSettled(tester, PinjeminApp(request: request));
-    expect(find.textContaining('Tidak bisa terhubung ke server'), findsOneWidget);
-
-    await tester.tap(find.text('Coba lagi'));
-    await tester.pumpAndSettle();
+  testWidgets('Home is public without a stored session', (tester) async {
+    mockStoredSession(loggedIn: false);
+    final request = FakeCookieRequest();
+    await pumpApp(tester, request);
     expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(session(tester).isLoggedIn, isFalse);
+    expect(request.calls, isEmpty);
+    expect(find.text('Barang 7'), findsOneWidget);
   });
 
-  testWidgets('falls back to the generic message for unexpected errors', (tester) async {
+  testWidgets('pending restore shows guest Home until a profile is verified', (
+    tester,
+  ) async {
     mockStoredSession();
-    final request = FakeCookieRequest(responders: {
-      'GET /akun/api/me/': (_) => throw StateError('bug'),
-    });
+    final pending = Completer<Map<String, dynamic>>();
+    final request = FakeCookieRequest(
+      responders: {'GET /akun/api/me/': (_) => pending.future},
+    );
+    await pumpApp(tester, request);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.pump();
+    expect(session(tester).isLoggedIn, isFalse);
+    expect(find.text('Barang 7'), findsOneWidget);
+    expect(find.widgetWithText(PinjeminAppBar, 'Masuk'), findsOneWidget);
+    pending.complete({'status': true, 'profile': profileJson(mode: 'seller')});
+    await tester.pumpAndSettle();
+    expect(session(tester).isSeller, isTrue);
+    expect(find.widgetWithText(PinjeminAppBar, 'Sewakan'), findsOneWidget);
+  });
 
-    await pumpSettled(tester, PinjeminApp(request: request));
-    expect(find.textContaining('Tidak bisa terhubung ke server'), findsOneWidget);
+  testWidgets(
+    'late restore cannot unlock actions after explicit login begins',
+    (tester) async {
+      mockStoredSession();
+      final pending = Completer<Map<String, dynamic>>();
+      final request = FakeCookieRequest(
+        responders: {'GET /akun/api/me/': (_) => pending.future},
+      );
+      await pumpApp(tester, request);
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PinjeminAppBar),
+          matching: find.text('Masuk'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      pending.complete({'status': true, 'profile': profileJson()});
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(session(tester).isLoggedIn, isFalse);
+    },
+  );
+
+  testWidgets('failed restore keeps guest Home usable', (tester) async {
+    mockStoredSession();
+    final request = FakeCookieRequest(
+      responders: {
+        'GET /akun/api/me/': (_) => throw const SocketException('offline'),
+      },
+    );
+    await pumpApp(tester, request);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(session(tester).isLoggedIn, isFalse);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.text('Barang 7'), findsOneWidget);
+    expect(find.widgetWithText(PinjeminAppBar, 'Masuk'), findsOneWidget);
   });
 
   testWidgets('theme follows the Pinjemin palette', (tester) async {

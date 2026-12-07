@@ -41,8 +41,11 @@ class TransactionApi {
       throw const ApiException(kNetworkErrorMessage);
     }
 
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      throw const ApiException('Sesi kamu berakhir. Silakan masuk kembali.');
+    if (SessionExpiredException.matches(response)) {
+      throw const SessionExpiredException();
+    }
+    if (response.statusCode == 403) {
+      throw const ApiException('Akses transaksi ditolak.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw const ApiException(

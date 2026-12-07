@@ -6,6 +6,11 @@ import '../models/profile.dart';
 /// this is filled after login or session restore and replaced after each update.
 class SessionProvider extends ChangeNotifier {
   Profile? _profile;
+  int _revision = 0;
+
+  int get revision => _revision;
+
+  void invalidatePendingAuth() => _revision++;
 
   Profile? get profile => _profile;
 
@@ -16,11 +21,13 @@ class SessionProvider extends ChangeNotifier {
   String get modeLabel => _profile?.modeLabel ?? 'Minjem';
 
   void setProfile(Profile profile) {
+    invalidatePendingAuth();
     _profile = profile;
     notifyListeners();
   }
 
   void clear() {
+    invalidatePendingAuth();
     _profile = null;
     notifyListeners();
   }

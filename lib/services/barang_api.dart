@@ -22,6 +22,7 @@ class BarangApiException extends ApiException {
   final Map<String, String> errors;
   final bool _unauthenticated;
 
+  @override
   bool get sessionExpired =>
       statusCode == 401 || (statusCode == 403 && _unauthenticated);
 }
@@ -187,12 +188,7 @@ class BarangApi {
         : null;
     final normalized = message?.toLowerCase();
     final csrfFailure = normalized?.contains('csrf') ?? false;
-    final unauthenticated =
-        status == 403 &&
-        !csrfFailure &&
-        (data?['code'] == 'not_authenticated' ||
-            normalized == 'authentication credentials were not provided.' ||
-            normalized == 'authentication credentials were not provided');
+    final unauthenticated = SessionExpiredException.matches(response);
 
     return BarangApiException(
       switch (status) {

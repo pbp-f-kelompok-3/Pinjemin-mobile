@@ -10,6 +10,7 @@ import 'package:pinjemin_mobile/screens/barang/daftar_barang_page.dart';
 import 'package:pinjemin_mobile/screens/barang/tambah_barang_page.dart';
 import 'package:pinjemin_mobile/services/barang_api.dart';
 import 'package:pinjemin_mobile/services/location_api.dart';
+import 'package:pinjemin_mobile/services/session_provider.dart';
 
 import '../helpers/fakes.dart';
 
@@ -49,6 +50,7 @@ void main() {
       wrapWithApp(
         DaftarBarangPage(api: BarangApi(session, client: client)),
         request: session,
+        session: SessionProvider()..setProfile(sampleProfile()),
       ),
     );
   }
@@ -187,6 +189,7 @@ void main() {
           ),
         ),
         request: session,
+        session: SessionProvider()..setProfile(sampleProfile()),
       ),
     );
     await tester.tap(find.text('Buka formulir'));

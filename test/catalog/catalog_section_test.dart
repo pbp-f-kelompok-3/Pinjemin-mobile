@@ -1,0 +1,401 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pinjemin_mobile/catalog/catalog_api.dart';
+import 'package:pinjemin_mobile/catalog/catalog_section.dart';
+import 'package:pinjemin_mobile/services/session_provider.dart';
+import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+
+import '../helpers/fakes.dart'
+    show FakeCookieRequest, mockStoredSession, sampleProfile;
+import 'fixtures.dart';
+
+Future<void> showCatalog(
+  WidgetTester tester,
+  Future<http.Response> Function(http.Request) handle, {
+  GlobalKey<CatalogSectionState>? key,
+  Future<void> Function(BuildContext)? login,
+  bool authenticated = false,
+  TextScaler? textScaler,
+}) async {
+  final client = MockClient((request) {
+    expect(request.method, 'GET');
+    expect(request.url.origin, kBaseUrl);
+    return handle(request);
+  });
+  addTearDown(client.close);
+  mockStoredSession(loggedIn: authenticated);
+  final api = CatalogApi(baseUrl: kBaseUrl, client: client);
+  await tester.pumpWidget(
+    Provider<CookieRequest>(
+      create: (_) => FakeCookieRequest(),
+      child: ChangeNotifierProvider(
+        create: (_) {
+          final session = SessionProvider();
+          if (authenticated) session.setProfile(sampleProfile());
+          return session;
+        },
+        child: MaterialApp(
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
+          home: Scaffold(
+            body: ListView(
+              children: [CatalogSection(key: key, api: api, login: login)],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+const rentCta = 'Masuk untuk sewa';
+const borrowCta = 'Masuk untuk pinjam';
+const missingArea = 'Area belum tersedia';
+const rentNow = 'Sewa Barang Sekarang';
+const loginTitle = 'Login test route';
+const finishLogin = 'Selesaikan login';
+
+Future<void> pushTestLogin(BuildContext context) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (context) => Scaffold(
+      appBar: AppBar(title: const Text(loginTitle)),
+      body: Center(
+        child: TextButton(
+          onPressed: () {
+            context.read<SessionProvider>().setProfile(sampleProfile());
+            Navigator.of(context).pop();
+          },
+          child: const Text(finishLogin),
+        ),
+      ),
+    ),
+  ),
+);
+
+http.Response actionResponse({bool owner = false}) => http.Response(
+  jsonEncode({
+    'is_owner': owner,
+    'can_open_schedule_preview': !owner,
+    'profile_path': null,
+  }),
+  200,
+);
+
+void expectNoLoginCta() {
+  expect(find.text(rentCta), findsNothing);
+  expect(find.text(borrowCta), findsNothing);
+}
+
+void main() {
+  testWidgets('only builds a bounded slice; fetches next page on demand', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var requests = 0;
+    await showCatalog(tester, (req) async {
+      requests++;
+      return req.url.hasQuery
+          ? page([6], previous: catalogPath)
+          : page([1, 2, 3, 4, 5], next: '?page=2');
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNWidgets(4));
+    expect(find.text('Barang 5'), findsNothing);
+    await tapText(tester, 'Selanjutnya');
+    expect(find.text('Barang 5'), findsOneWidget);
+    expect(requests, 1);
+    await tapText(tester, 'Selanjutnya');
+    expect(find.text('Barang 6'), findsOneWidget);
+    expect(requests, 2);
+    await tapText(tester, 'Sebelumnya');
+    expect(find.text('Barang 5'), findsOneWidget);
+  });
+
+  testWidgets('offline list retries; empty state can refresh', (tester) async {
+    var attempts = 0;
+    final key = GlobalKey<CatalogSectionState>();
+    await showCatalog(tester, (_) async {
+      attempts++;
+      if (attempts == 1) throw http.ClientException('offline');
+      return page(attempts == 2 ? [] : [7]);
+    }, key: key);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Cek koneksimu'), findsOneWidget);
+    await tapText(tester, 'Coba lagi');
+    expect(find.text('Belum ada barang di katalog.'), findsOneWidget);
+    await key.currentState!.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Barang 7'), findsOneWidget);
+  });
+
+  testWidgets('slow earlier request cannot replace refreshed catalog', (
+    tester,
+  ) async {
+    final key = GlobalKey<CatalogSectionState>();
+    final slow = Completer<http.Response>();
+    var calls = 0;
+    await showCatalog(
+      tester,
+      (_) async => ++calls == 1 ? slow.future : page([8]),
+      key: key,
+    );
+    await key.currentState!.refresh();
+    slow.complete(page([1]));
+    await tester.pumpAndSettle();
+    expect(find.text('Barang 8'), findsOneWidget);
+    expect(find.text('Barang 1'), findsNothing);
+  });
+
+  testWidgets(
+    'native detail retries offline reads and shows full description',
+    (tester) async {
+      var attempts = 0;
+      await showCatalog(tester, (req) async {
+        if (req.url.path == catalogPath) return page([1]);
+        expect(req.url.path, '${catalogPath}1/');
+        if (++attempts == 1) throw http.ClientException('offline');
+        return http.Response(
+          jsonEncode({...row(1), 'deskripsi': 'Deskripsi lengkap'}),
+          200,
+        );
+      });
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Barang 1');
+      expect(find.text('Detail barang'), findsOneWidget);
+      expect(find.textContaining('Cek koneksimu'), findsOneWidget);
+      await tapText(tester, 'Coba lagi');
+      expect(find.text('Deskripsi lengkap'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Katalog barang'), findsOneWidget);
+    },
+  );
+
+  testWidgets('long and missing areas fit on narrow cards and detail', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const area = 'Kecamatan Sukmajaya, Kota Depok, Provinsi Jawa Barat';
+    const areaFields = {'area_penjemputan': area};
+    await showCatalog(tester, (req) async {
+      return switch (req.url.path) {
+        catalogPath => page([1, 2], overrides: {1: areaFields}),
+        '${catalogPath}1/' => detail(1, overrides: areaFields),
+        '${catalogPath}2/' => detail(2),
+        _ => throw StateError('Unexpected request: ${req.url}'),
+      };
+    }, textScaler: const TextScaler.linear(1.5));
+    await tester.pumpAndSettle();
+
+    for (final (id, label) in [(1, area), (2, missingArea)]) {
+      final card = find.byKey(ValueKey(id));
+      final cardLabel = find.descendant(of: card, matching: find.text(label));
+      expect(cardLabel, findsOneWidget);
+      final cardRect = tester.getRect(card);
+      final areaRect = tester.getRect(cardLabel);
+      expect(areaRect.left, greaterThanOrEqualTo(cardRect.left));
+      expect(areaRect.right, lessThanOrEqualTo(cardRect.right));
+
+      await tapText(tester, 'Barang $id');
+      expect(find.text('Detail barang'), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  for (final (offer, cta, succeeds) in [
+    ('sewa', rentCta, false),
+    ('gratis', borrowCta, true),
+  ]) {
+    testWidgets('guest $cta opens detail then login; returns to same item', (
+      tester,
+    ) async {
+      final detailResponse = Completer<http.Response>();
+      final paths = <String>[];
+      var loginCalls = 0;
+      await showCatalog(
+        tester,
+        (req) async {
+          paths.add(req.url.path);
+          return switch (req.url.path) {
+            catalogPath => page(
+              [1, 2],
+              overrides: {
+                2: {'jenis_penawaran': offer},
+              },
+            ),
+            '${catalogPath}2/' => detailResponse.future,
+            '${catalogPath}2/aksi/' => actionResponse(),
+            _ => throw StateError('Unexpected request: ${req.url}'),
+          };
+        },
+        login: (context) {
+          loginCalls++;
+          return pushTestLogin(context);
+        },
+      );
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey(2));
+      final listCta = find.descendant(of: card, matching: find.text(cta));
+      await tester.ensureVisible(listCta);
+      await tester.pumpAndSettle();
+      expect(listCta.hitTestable(), findsOneWidget);
+      await tester.tap(listCta);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Detail barang'), findsOneWidget);
+      expect(paths, [catalogPath, '${catalogPath}2/']);
+      expect(loginCalls, 0);
+
+      detailResponse.complete(detail(2, overrides: {'jenis_penawaran': offer}));
+      await tester.pumpAndSettle();
+      expect(find.text(loginTitle), findsOneWidget);
+      expect(loginCalls, 1);
+
+      if (succeeds) {
+        await tapText(tester, finishLogin);
+      } else {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(loginTitle), findsNothing);
+      expect(find.text('Detail barang'), findsOneWidget);
+      expect(find.text('Barang 2'), findsOneWidget);
+      expect(find.text('Deskripsi barang 2'), findsOneWidget);
+      expect(find.text('Barang 1'), findsNothing);
+      expect(
+        paths,
+        succeeds
+            ? [
+                catalogPath,
+                '${catalogPath}2/',
+                '${catalogPath}2/',
+                '${catalogPath}2/aksi/',
+              ]
+            : [catalogPath, '${catalogPath}2/'],
+      );
+      expect(loginCalls, 1);
+
+      if (succeeds) {
+        expectNoLoginCta();
+        expect(
+          find.text(offer == 'gratis' ? 'Pinjam Barang Gratis' : rentNow),
+          findsOneWidget,
+        );
+      } else {
+        expect(find.text(rentNow), findsNothing);
+        await tapText(tester, rentCta);
+        expect(find.text(loginTitle), findsOneWidget);
+        expect(loginCalls, 2);
+      }
+    });
+  }
+
+  for (final removed in [false, true]) {
+    testWidgets('stale list CTA never logs in if detail is '
+        '${removed ? 'not found' : 'borrowed'}', (tester) async {
+      var loginCalls = 0;
+      await showCatalog(tester, (req) async {
+        return switch (req.url.path) {
+          catalogPath => page([1]),
+          '${catalogPath}1/' =>
+            removed
+                ? http.Response('', 404)
+                : detail(1, overrides: {'ketersediaan': 'sedang_dipinjam'}),
+          _ => throw StateError('Unexpected request: ${req.url}'),
+        };
+      }, login: (_) async => loginCalls++);
+      await tester.pumpAndSettle();
+      await tapText(tester, rentCta);
+
+      expect(find.text('Detail barang'), findsOneWidget);
+      if (removed) {
+        expect(find.text('Barang ini tidak ditemukan.'), findsOneWidget);
+        expect(find.text('Coba lagi'), findsNothing);
+      } else {
+        expect(find.text('Barang 1'), findsOneWidget);
+        expect(find.textContaining('Sedang dipinjam'), findsOneWidget);
+      }
+      expectNoLoginCta();
+      expect(find.text(rentNow), findsNothing);
+      expect(loginCalls, 0);
+    });
+  }
+
+  testWidgets(
+    'authenticated detail offers the schedule without requesting login',
+    (tester) async {
+      var loginCalls = 0;
+      await showCatalog(
+        tester,
+        (req) async {
+          return switch (req.url.path) {
+            catalogPath => page([1]),
+            '${catalogPath}1/' => detail(1),
+            '${catalogPath}1/aksi/' => actionResponse(),
+            _ => throw StateError('Unexpected request: ${req.url}'),
+          };
+        },
+        authenticated: true,
+        login: (_) async => loginCalls++,
+      );
+      await tester.pumpAndSettle();
+      expectNoLoginCta();
+      await tapText(tester, 'Barang 1');
+
+      expect(find.text('Barang 1'), findsOneWidget);
+      expect(find.text(rentNow), findsOneWidget);
+      expectNoLoginCta();
+      expect(loginCalls, 0);
+      await tapText(tester, rentNow);
+      expect(find.text('Ajukan Peminjaman Barang'), findsOneWidget);
+      await tapText(tester, 'Batal');
+      expect(find.text('Pilih jadwal (pratinjau)'), findsNothing);
+      await tapText(tester, rentNow);
+      await tapText(tester, 'Lanjutkan ke Jadwal');
+      expect(find.text('Pilih jadwal (pratinjau)'), findsOneWidget);
+      expect(find.text('Barang 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets('owner can manage the item but cannot rent it', (tester) async {
+    await showCatalog(tester, (request) async {
+      return switch (request.url.path) {
+        catalogPath => page([1]),
+        '${catalogPath}1/' => detail(1),
+        '${catalogPath}1/aksi/' => actionResponse(owner: true),
+        _ => throw StateError('Unexpected request: ${request.url}'),
+      };
+    }, authenticated: true);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Barang 1');
+    expect(find.text('Kelola di Barang Saya'), findsOneWidget);
+    expect(find.text(rentNow), findsNothing);
+  });
+}
