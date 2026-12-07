@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 import 'home_screen.dart';
+import 'onboarding_screen.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -34,5 +35,10 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   @override
-  Widget build(BuildContext context) => const HomeScreen();
+  Widget build(BuildContext context) {
+    final profile = context.watch<SessionProvider>().profile;
+    // A new account fills in its profile and accepts the privacy policy first
+    if (profile != null && !profile.isOnboarded) return const OnboardingScreen();
+    return const HomeScreen();
+  }
 }

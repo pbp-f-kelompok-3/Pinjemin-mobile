@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/main.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/login_screen.dart';
+import 'package:pinjemin_mobile/screens/onboarding_screen.dart';
 
 import '../catalog/fixtures.dart';
 import '../helpers/fakes.dart';
@@ -105,6 +107,56 @@ void main() {
       expect(session(tester).isLoggedIn, isFalse);
     },
   );
+
+  testWidgets('a new account fills in its profile before Home', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1236, 2745);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    mockStoredSession();
+    final request = FakeCookieRequest(
+      responders: {
+        'GET /akun/api/me/': (_) => {
+          'status': true,
+          'profile': profileJson(isOnboarded: false),
+        },
+      },
+    );
+    final saved = <String>[];
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(PinjeminApp(request: request));
+        await tester.pumpAndSettle();
+        expect(find.byType(OnboardingScreen), findsOneWidget);
+        expect(find.byType(HomeScreen), findsNothing);
+
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(Checkbox));
+        await tester.pump();
+        await tester.tap(find.text('Mulai pakai Pinjemin'));
+        await tester.pumpAndSettle();
+      },
+      () => MockClient((outgoing) async {
+        if (outgoing.url.path == catalogPath) return page([7]);
+        saved.add(outgoing.url.path);
+        return http.Response(
+          jsonEncode({'status': true, 'profile': profileJson()}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    expect(saved, ['/akun/api/onboarding/']);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(session(tester).profile!.isOnboarded, isTrue);
+  });
 
   testWidgets('failed restore keeps guest Home usable', (tester) async {
     mockStoredSession();
