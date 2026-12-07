@@ -151,6 +151,9 @@ class LocationApi {
       throw const ApiException(kNetworkErrorMessage);
     }
 
+    if (authenticated && SessionExpiredException.matches(response)) {
+      throw const SessionExpiredException();
+    }
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const ApiException('Akses lokasi ditolak. Coba masuk ulang.');
     }

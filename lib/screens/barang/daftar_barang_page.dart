@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../services/private_request.dart';
+
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -48,8 +51,9 @@ class _DaftarBarangPageState extends State<DaftarBarangPage> {
 
   Future<void> _loadItems() async {
     do {
+      if (!mounted) break;
       _reloadAfterCurrent = false;
-      final next = Future<List<Barang>>.sync(_api.list);
+      final next = privateRequest(context, _api.list);
       setState(() {
         _items = next;
       });

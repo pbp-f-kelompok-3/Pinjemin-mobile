@@ -21,12 +21,25 @@ Future<String?> openSsoWebView(
 ) {
   return Navigator.of(context).push<String>(
     MaterialPageRoute(
-      builder: (_) => SsoWebViewScreen(
-        loginUrl: loginUrl,
-        callbackPrefix: callbackPrefix,
-      ),
+      builder: (_) =>
+          SsoWebViewScreen(loginUrl: loginUrl, callbackPrefix: callbackPrefix),
     ),
   );
+}
+
+Future<void> openLogin(BuildContext context) async {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  context.read<SessionProvider>().invalidatePendingAuth();
+  await Navigator.of(context)
+      .push<void>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+}
+
+void requireSession(BuildContext context, VoidCallback action) {
+  if (context.read<SessionProvider>().isLoggedIn) {
+    action();
+  } else {
+    openLogin(context);
+  }
 }
 
 class LoginScreen extends StatefulWidget {
@@ -45,6 +58,9 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     final auth = AuthService(context.read<CookieRequest>());
     final session = context.read<SessionProvider>();
+    if (_loading) return;
+    session.invalidatePendingAuth();
+    final revision = session.revision;
     setState(() {
       _loading = true;
       _error = null;
@@ -52,15 +68,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       final loginUrl = await auth.fetchLoginUrl();
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final ticket = await widget.launchSso(
         context,
         loginUrl,
         auth.callbackPrefix,
       );
-      if (ticket == null) return; // user closed the SSO page
+      if (ticket == null || !mounted || revision != session.revision) return;
       final profile = await auth.exchangeTicket(ticket);
+      if (!mounted ||
+          revision != session.revision ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       session.setProfile(profile);
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -73,6 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      appBar: Navigator.canPop(context) ? AppBar() : null,
       body: SoftBlobs(
         child: SafeArea(
           child: Center(

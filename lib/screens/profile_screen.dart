@@ -27,7 +27,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await AuthService(context.read<CookieRequest>()).logout();
       session.clear();
-      if (mounted) navigator.popUntil((route) => route.isFirst);
+      if (navigator.mounted) navigator.popUntil((route) => route.isFirst);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

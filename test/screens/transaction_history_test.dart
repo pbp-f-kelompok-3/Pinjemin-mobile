@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/services/transaction_api.dart';
+import 'package:pinjemin_mobile/services/session_provider.dart';
 
 import '../helpers/fakes.dart';
 
@@ -42,7 +43,11 @@ void main() {
     addTearDown(api.close);
     await pumpSettled(
       tester,
-      wrapWithApp(DaftarTransaksiPage(api: api), request: FakeCookieRequest()),
+      wrapWithApp(
+        DaftarTransaksiPage(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
     );
 
     expect(find.text('Riwayat transaksi'), findsOneWidget);
@@ -61,7 +66,11 @@ void main() {
     addTearDown(api.close);
     await pumpSettled(
       tester,
-      wrapWithApp(DaftarTransaksiPage(api: api), request: FakeCookieRequest()),
+      wrapWithApp(
+        DaftarTransaksiPage(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
     );
 
     await tester.tap(find.text('Kamera mirrorless'));
@@ -77,7 +86,11 @@ void main() {
     addTearDown(api.close);
     await pumpSettled(
       tester,
-      wrapWithApp(DaftarTransaksiPage(api: api), request: FakeCookieRequest()),
+      wrapWithApp(
+        DaftarTransaksiPage(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
     );
 
     expect(find.text('Belum ada transaksi'), findsOneWidget);
