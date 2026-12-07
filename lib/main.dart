@@ -24,7 +24,7 @@ class PinjeminColors extends ThemeExtension<PinjeminColors> {
     required this.panelFill,
     required this.segmentTrack,
     required this.positive,
-    required this.positiveContainer,
+    required this.whatsapp,
   });
 
   final Color softYellow;
@@ -35,7 +35,10 @@ class PinjeminColors extends ThemeExtension<PinjeminColors> {
   final Color panelFill;
   final Color segmentTrack;
   final Color positive;
-  final Color positiveContainer;
+
+  /// WhatsApp's own green, used only for the Customer Care chat button.
+  /// Ink text on it is 8.6:1.
+  final Color whatsapp;
 
   static const PinjeminColors light = PinjeminColors(
     softYellow: Color(0xFFF7E9A0),
@@ -46,7 +49,7 @@ class PinjeminColors extends ThemeExtension<PinjeminColors> {
     panelFill: Color(0xFFEEEDED),
     segmentTrack: Color(0xFFF3F3F3),
     positive: Color(0xFF14783A),
-    positiveContainer: Color(0xFFDFF5E6),
+    whatsapp: Color(0xFF25D366),
   );
 
   @override

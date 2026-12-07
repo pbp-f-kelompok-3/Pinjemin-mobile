@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
 import '../services/session_provider.dart';
-import '../widgets/soft_blobs.dart';
 import 'sso_webview_screen.dart';
 
 /// Opens the SSO UI page and resolves with the ticket, or null if cancelled.
@@ -83,7 +82,12 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       session.setProfile(profile);
       final navigator = Navigator.of(context);
-      if (navigator.canPop()) navigator.pop();
+      if (!profile.isOnboarded) {
+        // The first route, AuthGate, shows onboarding for a new account
+        navigator.popUntil((route) => route.isFirst);
+      } else if (navigator.canPop()) {
+        navigator.pop();
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -97,59 +101,57 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       appBar: Navigator.canPop(context) ? AppBar() : null,
-      body: SoftBlobs(
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Image.asset(
-                      'assets/images/logo.png',
-                      height: 56,
-                      semanticLabel: 'Pinjemin',
-                    ),
-                    const SizedBox(height: 32),
-                    Text(
-                      'Masuk ke Pinjemin',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Pinjam dan pinjamkan barang sesama mahasiswa UI.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null) ...[
-                      _ErrorBanner(message: _error!),
-                      const SizedBox(height: 16),
-                    ],
-                    ElevatedButton.icon(
-                      onPressed: _loading ? null : _login,
-                      icon: _loading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.login_outlined),
-                      label: Text(
-                        _loading ? 'Menghubungkan...' : 'Masuk dengan SSO UI',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Khusus mahasiswa Universitas Indonesia. Akunmu dibuat '
-                      'otomatis saat pertama kali masuk.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall,
-                    ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Image.asset(
+                    'assets/images/logo.png',
+                    height: 56,
+                    semanticLabel: 'Pinjemin',
+                  ),
+                  const SizedBox(height: 32),
+                  Text(
+                    'Masuk ke Pinjemin',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pinjam dan pinjamkan barang sesama mahasiswa UI.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  if (_error != null) ...[
+                    _ErrorBanner(message: _error!),
+                    const SizedBox(height: 16),
                   ],
-                ),
+                  ElevatedButton.icon(
+                    onPressed: _loading ? null : _login,
+                    icon: _loading
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.login_outlined),
+                    label: Text(
+                      _loading ? 'Menghubungkan...' : 'Masuk dengan SSO UI',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Khusus mahasiswa Universitas Indonesia. Akunmu dibuat '
+                    'otomatis saat pertama kali masuk.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
           ),
