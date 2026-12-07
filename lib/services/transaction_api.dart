@@ -9,13 +9,20 @@ import '../models/transaction.dart';
 import 'auth_service.dart';
 
 class TransactionApi {
-  TransactionApi(this._session, {this.baseUrl = kBaseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  TransactionApi(
+    this._session, {
+    this.baseUrl = kBaseUrl,
+    this.onAccessDenied,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   static const _orders = '/api/pesanan/';
   final CookieRequest _session;
   final http.Client _client;
   final String baseUrl;
+
+  /// Called on a 401 or 403, so the app can check whether the session ended.
+  final Future<void> Function()? onAccessDenied;
 
   void close() => _client.close();
 
@@ -42,6 +49,7 @@ class TransactionApi {
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
+      await onAccessDenied?.call();
       throw const ApiException('Sesi kamu berakhir. Silakan masuk kembali.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {

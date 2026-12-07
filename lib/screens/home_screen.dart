@@ -8,9 +8,10 @@ import '../services/auth_service.dart';
 import '../services/location_api.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
+import '../widgets/login_required.dart';
 import '../widgets/pinjemin_app_bar.dart';
 
-/// Landing page after login. The catalogue modules plug in here later.
+/// Landing page for users and guests. The catalogue modules plug in here later.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -192,16 +193,25 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            'Halo, ${session.profile?.firstName ?? ''}',
+            session.isLoggedIn ? 'Halo, ${session.profile!.firstName}' : 'Halo!',
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            session.isSeller
+            !session.isLoggedIn
+                ? 'Lihat-lihat dulu. Masuk kalau kamu mau meminjam atau meminjamkan barang.'
+                : session.isSeller
                 ? 'Kamu sedang di mode Minjemin.'
                 : 'Kamu sedang di mode Minjem.',
             style: theme.textTheme.bodyLarge,
           ),
+          if (!session.isLoggedIn) ...[
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => openLogin(context),
+              child: const Text('Masuk'),
+            ),
+          ],
         ],
       ),
     );

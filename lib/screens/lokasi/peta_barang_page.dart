@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../models/location.dart';
 import '../../services/auth_service.dart';
 import '../../services/location_api.dart';
+import '../../services/session_provider.dart';
 import '../../widgets/left_drawer.dart';
+import '../../widgets/login_required.dart';
 import '../../widgets/pinjemin_app_bar.dart';
 import 'location_map.dart';
 import 'saved_locations_page.dart';
@@ -29,7 +31,12 @@ class _PetaBarangPageState extends State<PetaBarangPage> {
   @override
   void initState() {
     super.initState();
-    _api = LocationApi(context.read<CookieRequest>());
+    final request = context.read<CookieRequest>();
+    final session = context.read<SessionProvider>();
+    _api = LocationApi(
+      request,
+      onAccessDenied: () => session.recheck(AuthService(request)),
+    );
   }
 
   @override
@@ -111,7 +118,13 @@ class _PetaBarangPageState extends State<PetaBarangPage> {
           ),
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => SavedLocationsPage(api: _api)),
+              MaterialPageRoute(
+                builder: (_) => LoginRequired(
+                  title: 'Lokasi Tersimpan',
+                  hasDrawer: false,
+                  child: SavedLocationsPage(api: _api),
+                ),
+              ),
             ),
             icon: const Icon(Icons.bookmark_outline),
             label: const Text('Lokasi Tersimpan'),

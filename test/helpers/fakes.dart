@@ -53,6 +53,9 @@ class FakeCookieRequest extends CookieRequest {
     setCookiesOnNextResponse.forEach((name, value) {
       cookies[name] = Cookie(name, value, null);
     });
+    if (setCookiesOnNextResponse.isNotEmpty) {
+      headers['cookie'] = cookies.values.map((c) => '${c.name}=${c.value}').join(';');
+    }
     setCookiesOnNextResponse = {};
     return result;
   }

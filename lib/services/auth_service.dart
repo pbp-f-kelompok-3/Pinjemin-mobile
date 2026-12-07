@@ -52,6 +52,19 @@ class AuthService {
     request.headers['Origin'] = baseUrl;
   }
 
+  /// Makes sure a POST can pass the CSRF check, also for guests. CookieRequest
+  /// only restores its cookie header when a session is stored, so a saved token
+  /// that is not in the header does not count.
+  Future<void> ensureCsrfCookie() async {
+    await request.init();
+    final token = request.cookies['csrftoken']?.value;
+    final header = request.headers['cookie'] ?? '';
+    if (token == null || !header.contains('csrftoken=$token')) {
+      await fetchLoginUrl();
+    }
+    syncCsrfHeaders();
+  }
+
   /// Runs a CookieRequest call and turns transport and format failures into [ApiException].
   Future<Map<String, dynamic>> _call(Future<dynamic> Function() send) async {
     final dynamic data;

@@ -6,10 +6,9 @@ import '../models/profile.dart';
 import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 import 'home_screen.dart';
-import 'login_screen.dart';
 
-/// First route of the app. Checks the stored session once, then shows the
-/// login or home screen depending on [SessionProvider].
+/// First route of the app. Checks the stored session once, then shows the home
+/// screen to users and guests alike. Private pages are guarded by LoginRequired.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -36,7 +35,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    final loggedIn = context.watch<SessionProvider>().isLoggedIn;
+    final userId = context.select<SessionProvider, int?>((session) => session.profile?.id);
 
     return FutureBuilder<Profile?>(
       future: _restore,
@@ -57,7 +56,8 @@ class _AuthGateState extends State<AuthGate> {
             }),
           );
         }
-        return loggedIn ? const HomeScreen() : const LoginScreen();
+        // A new key per account drops whatever the previous one left on screen
+        return HomeScreen(key: ValueKey(userId));
       },
     );
   }

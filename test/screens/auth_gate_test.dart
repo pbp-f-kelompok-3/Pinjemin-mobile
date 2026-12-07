@@ -11,13 +11,15 @@ import '../helpers/fakes.dart';
 void main() {
   setUpAll(setUpTestEnvironment);
 
-  testWidgets('shows a spinner, then the login screen without a session', (tester) async {
+  testWidgets('shows a spinner, then lets a guest in without a session', (tester) async {
     mockStoredSession(loggedIn: false);
     await tester.pumpWidget(PinjeminApp(request: FakeCookieRequest()));
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.text('Halo!'), findsOneWidget);
   });
 
   testWidgets('opens the home screen when the stored session is valid', (tester) async {

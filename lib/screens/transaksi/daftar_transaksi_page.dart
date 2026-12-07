@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../main.dart';
 import '../../models/transaction.dart';
 import '../../services/auth_service.dart';
+import '../../services/session_provider.dart';
 import '../../services/transaction_api.dart';
 import '../../widgets/left_drawer.dart';
 import '../../widgets/pinjemin_app_bar.dart';
@@ -31,7 +32,13 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
   void initState() {
     super.initState();
     _ownsApi = widget.api == null;
-    _api = widget.api ?? TransactionApi(context.read<CookieRequest>());
+    final request = context.read<CookieRequest>();
+    final session = context.read<SessionProvider>();
+    _api = widget.api ??
+        TransactionApi(
+          request,
+          onAccessDenied: () => session.recheck(AuthService(request)),
+        );
     _history = _api.history();
   }
 

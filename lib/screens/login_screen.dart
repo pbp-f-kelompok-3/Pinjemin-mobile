@@ -61,6 +61,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (ticket == null) return; // user closed the SSO page
       final profile = await auth.exchangeTicket(ticket);
       session.setProfile(profile);
+      // Back to the page that asked for the login, unless the user already left
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        await Navigator.of(context).maybePop();
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -73,6 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      appBar: AppBar(title: const Text('Masuk')),
       body: SoftBlobs(
         child: SafeArea(
           child: Center(

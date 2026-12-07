@@ -5,10 +5,12 @@ import '../main.dart';
 import '../screens/barang/daftar_barang_page.dart';
 import '../screens/help_center_screen.dart';
 import '../screens/kategori/browse_page.dart';
+import '../screens/login_screen.dart';
 import '../screens/lokasi/peta_barang_page.dart';
 import '../screens/profile_screen.dart';
 import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
+import 'login_required.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
@@ -87,12 +89,18 @@ class LeftDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
               title: const Text('Barang Saya'),
-              onTap: () => _openFromHome(context, DaftarBarangPage()),
+              onTap: () => _openFromHome(
+                context,
+                const LoginRequired(title: 'Barang Saya', child: DaftarBarangPage()),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.receipt_long_outlined),
               title: const Text('Transaksi'),
-              onTap: () => _openFromHome(context, const DaftarTransaksiPage()),
+              onTap: () => _openFromHome(
+                context,
+                const LoginRequired(title: 'Transaksi', child: DaftarTransaksiPage()),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.map_outlined),
@@ -103,13 +111,22 @@ class LeftDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.person_outline),
               title: const Text('Profil'),
-              onTap: () => _openFromHome(context, const ProfileScreen()),
+              onTap: () => _openFromHome(
+                context,
+                const LoginRequired(title: 'Profil', child: ProfileScreen()),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.help_outline),
               title: const Text('Bantuan'),
               onTap: () => _openFromHome(context, const HelpCenterScreen()),
             ),
+            if (profile == null)
+              ListTile(
+                leading: const Icon(Icons.login_outlined),
+                title: const Text('Masuk'),
+                onTap: () => _openFromHome(context, const LoginScreen()),
+              ),
           ],
         ),
       ),

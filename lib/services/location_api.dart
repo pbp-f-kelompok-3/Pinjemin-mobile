@@ -10,18 +10,26 @@ import '../models/location.dart';
 import 'auth_service.dart';
 
 class LocationApi {
-  LocationApi(this._session, {this.baseUrl = kBaseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  LocationApi(
+    this._session, {
+    this.baseUrl = kBaseUrl,
+    this.onAccessDenied,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   static const _pickups = '/api/lokasi-penjemputan/';
   final CookieRequest _session;
   final http.Client _client;
   final String baseUrl;
 
+  /// Called on a 401 or 403, so the app can check whether the session ended.
+  final Future<void> Function()? onAccessDenied;
+
   void close() => _client.close();
 
   Future<String> currentArea(LatLng point) async {
-    await _session.init();
+    // Guests have no CSRF cookie until the server hands one out
+    await AuthService(_session, baseUrl: baseUrl).ensureCsrfCookie();
     final uri = Uri.parse(baseUrl).resolve('/lokasi/terkini/');
     final request = http.Request('POST', uri)
       ..headers['Content-Type'] = 'application/json'
@@ -152,6 +160,7 @@ class LocationApi {
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
+      if (authenticated) await onAccessDenied?.call();
       throw const ApiException('Akses lokasi ditolak. Coba masuk ulang.');
     }
     if (response.statusCode == 400) {

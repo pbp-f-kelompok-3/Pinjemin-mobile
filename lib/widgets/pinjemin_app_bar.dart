@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../services/session_provider.dart';
 
-/// App bar with the Pinjemin logo and a small chip showing the active mode.
+/// App bar with the Pinjemin logo and a small chip showing the active mode
+/// (hidden for guests).
 class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
   const PinjeminAppBar({super.key, this.title});
 
@@ -36,7 +37,9 @@ class ModeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = context.watch<SessionProvider>().modeLabel;
+    final session = context.watch<SessionProvider>();
+    if (!session.isLoggedIn) return const SizedBox.shrink();
+    final label = session.modeLabel;
     final theme = Theme.of(context);
     final colors = theme.extension<PinjeminColors>()!;
     return Semantics(
