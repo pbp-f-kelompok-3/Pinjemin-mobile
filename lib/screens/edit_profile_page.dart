@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
@@ -13,9 +12,14 @@ import '../services/session_provider.dart';
 const _placeSuggestions = ['Perpustakaan UI', 'Stasiun UI', 'Masjid UI'];
 
 class EditProfilePage extends StatefulWidget {
-  const EditProfilePage({super.key, required this.profile});
+  const EditProfilePage({
+    super.key,
+    required this.profile,
+    this.pickPhoto = pickPhotoFromDevice,
+  });
 
   final Profile profile;
+  final PhotoPicker pickPhoto;
 
   @override
   State<EditProfilePage> createState() => _EditProfilePageState();
@@ -60,12 +64,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       _error = null;
     });
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png'],
-      );
-      if (!mounted || file == null) return;
-      final picked = PickedPhoto(name: file.name, bytes: await file.readAsBytes());
+      final picked = await widget.pickPhoto();
+      if (!mounted || picked == null) return;
       final validation = validateProfilePhoto(picked);
       if (validation != null) {
         setState(() => _photoError = validation);
@@ -162,7 +162,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
                     foregroundImage: avatarImage,
-                    onForegroundImageError: avatarImage != null ? (_, _) {} : null,
+                    onForegroundImageError: avatarImage != null
+                        ? (_, _) {}
+                        : null,
                     child: Text(
                       widget.profile.displayName[0].toUpperCase(),
                       style: theme.textTheme.headlineMedium,
@@ -267,7 +269,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
               const SizedBox(height: 12),
               Text(
                 error,
-                style: theme.textTheme.bodyMedium?.copyWith(color: colors.error),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.error,
+                ),
               ),
             ],
             const SizedBox(height: 20),

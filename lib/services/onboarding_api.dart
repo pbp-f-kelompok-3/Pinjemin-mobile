@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -25,12 +26,27 @@ class PickedPhoto {
   }
 }
 
+/// Opens the device's file picker for a photo. Resolves with null when the
+/// user cancels.
+typedef PhotoPicker = Future<PickedPhoto?> Function();
+
+Future<PickedPhoto?> pickPhotoFromDevice() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['jpg', 'jpeg', 'png'],
+  );
+  if (file == null) return null;
+  return PickedPhoto(name: file.name, bytes: await file.readAsBytes());
+}
+
 /// Same rules as the server: JPG or PNG, at most 10 MB. The file header is
 /// checked too, so a renamed file is caught before the upload.
 String? validateProfilePhoto(PickedPhoto photo) {
   final bytes = photo.bytes;
   if (bytes.isEmpty) return 'Foto tidak dapat dibaca. Pilih foto lain.';
-  if (bytes.length > kMaxProfilePhotoBytes) return 'Ukuran foto maksimal 10 MB.';
+  if (bytes.length > kMaxProfilePhotoBytes) {
+    return 'Ukuran foto maksimal 10 MB.';
+  }
 
   bool startsWith(List<int> signature) =>
       bytes.length >= signature.length &&
@@ -100,7 +116,10 @@ class OnboardingApi {
           'photo',
           photo.bytes,
           filename: photo.name,
-          contentType: MediaType('image', photo.extension == 'png' ? 'png' : 'jpeg'),
+          contentType: MediaType(
+            'image',
+            photo.extension == 'png' ? 'png' : 'jpeg',
+          ),
         ),
       );
     }

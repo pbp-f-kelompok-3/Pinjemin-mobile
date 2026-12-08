@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,19 +12,6 @@ import '../services/auth_service.dart';
 import '../services/onboarding_api.dart';
 import '../services/session_provider.dart';
 import '../widgets/privacy_policy.dart';
-
-/// Opens the device's file picker for a photo. Resolves with null when the
-/// user cancels.
-typedef PhotoPicker = Future<PickedPhoto?> Function();
-
-Future<PickedPhoto?> _pickFromDevice() async {
-  final file = await FilePicker.pickFile(
-    type: FileType.custom,
-    allowedExtensions: const ['jpg', 'jpeg', 'png'],
-  );
-  if (file == null) return null;
-  return PickedPhoto(name: file.name, bytes: await file.readAsBytes());
-}
 
 /// Meeting points offered as one-tap suggestions in step 2.
 const placeSuggestions = ['Perpustakaan UI', 'Stasiun UI', 'Masjid UI'];
@@ -43,7 +29,7 @@ class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     this.api,
-    this.pickPhoto = _pickFromDevice,
+    this.pickPhoto = pickPhotoFromDevice,
   });
 
   /// Injected in tests; by default built from the app's [CookieRequest].
@@ -846,20 +832,13 @@ class _StepTop extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // White behind the logo keeps its yellow slash visible here
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Image.asset(
-              'assets/images/logo.png',
-              height: 20,
-              semanticLabel: 'Pinjemin',
-            ),
-          ),
+        // One-color logo: its yellow parts would vanish on the yellow page
+        Image.asset(
+          'assets/images/logo.png',
+          height: 24,
+          color: theme.colorScheme.onPrimary,
+          colorBlendMode: BlendMode.srcIn,
+          semanticLabel: 'Pinjemin',
         ),
         _StepProgress(step: step),
       ],
