@@ -279,4 +279,80 @@ void main() {
     expect(result?.lokasi, barang.lokasi);
     expect(result?.foto, barang.foto);
   });
+
+  testWidgets('adding a new location auto-selects it and shows map preview', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1300));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final savedLocations = [
+      {
+        'id': 5,
+        'label': 'Stasiun UI',
+        'address': 'Depok',
+        'latitude': -6.36,
+        'longitude': 106.83,
+      },
+    ];
+    final session = FakeCookieRequest();
+    final client = MockClient((request) async {
+      if (request.method == 'POST' &&
+          request.url.path == '/api/lokasi-penjemputan/') {
+        final created = {
+          'id': 99,
+          'label': 'Perpusat UI',
+          'address': 'Kampus UI Depok',
+          'latitude': -6.3621,
+          'longitude': 106.8279,
+        };
+        savedLocations.add(created);
+        return _json(created, 201);
+      }
+      return switch (request.url.path) {
+        '/barang/api/pilihan/' => _json([
+          {'id': 4, 'nama': 'Elektronik'},
+        ]),
+        '/api/lokasi-penjemputan/' => _json(savedLocations),
+        _ => _json({'detail': 'Unexpected'}, 404),
+      };
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      wrapWithApp(
+        TambahBarangPage(
+          api: BarangApi(session, client: client),
+          locationApi: LocationApi(session, client: client),
+        ),
+        request: session,
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Tambah lokasi baru'));
+    await tester.tap(find.text('Tambah lokasi baru'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Label lokasi'),
+      'Perpusat UI',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Alamat penjemputan'),
+      'Kampus UI Depok',
+    );
+    await tester.tap(find.byType(LocationMap));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Simpan lokasi'));
+    await tester.tap(find.text('Simpan lokasi'));
+    await tester.pumpAndSettle();
+
+    // Auto-selected in dropdown and map preview rendered immediately.
+    expect(find.byType(TambahBarangPage), findsOneWidget);
+    expect(find.text('Perpusat UI'), findsWidgets);
+    expect(find.text('Kampus UI Depok'), findsOneWidget);
+    expect(find.byType(LocationMap), findsOneWidget);
+  });
 }

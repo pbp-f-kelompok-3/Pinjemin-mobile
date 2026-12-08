@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -219,6 +221,70 @@ void main() {
         AuthService(request).fetchProfile(),
         throwsApiException(kNetworkErrorMessage),
       );
+    });
+  });
+
+  group('updateProfile and toggleMode', () {
+    test('updateProfile submits multipart form and refreshes profile', () async {
+      mockStoredSession();
+      final request = FakeCookieRequest(responders: {
+        'GET /akun/api/me/': (_) => {
+              'status': true,
+              'profile': {
+                ...profileJson(),
+                'location': 'Perpustakaan UI',
+                'bio': 'Baru diedit',
+              },
+            },
+      });
+      final sent = <http.BaseRequest>[];
+      final client = MockClient.streaming((outgoing, bodyStream) async {
+        sent.add(outgoing);
+        await bodyStream.drain<void>();
+        expect(outgoing.url.path, '/akun/profil/edit/');
+        expect(outgoing.headers['X-CSRFToken'], 'stored-token');
+        return http.StreamedResponse(
+          Stream.empty(),
+          302,
+          headers: {'location': '/akun/profil/'},
+        );
+      });
+      addTearDown(client.close);
+
+      final updated = await AuthService(request).updateProfile(
+        phone: '08123456789',
+        location: 'Perpustakaan UI',
+        bio: 'Baru diedit',
+        removePhoto: true,
+        client: client,
+      );
+
+      expect(sent.single.method, 'POST');
+      expect(updated.location, 'Perpustakaan UI');
+      expect(updated.bio, 'Baru diedit');
+    });
+
+    test('toggleMode posts requested mode and refreshes profile', () async {
+      mockStoredSession();
+      final request = FakeCookieRequest(responders: {
+        'GET /akun/api/me/': (_) => {
+              'status': true,
+              'profile': profileJson(mode: 'seller'),
+            },
+      });
+      final client = MockClient((outgoing) async {
+        expect(outgoing.method, 'POST');
+        expect(outgoing.url.path, '/akun/mode/toggle/');
+        expect(outgoing.headers['X-Requested-With'], 'XMLHttpRequest');
+        expect(outgoing.bodyFields, {'mode': 'seller'});
+        return http.Response('{"mode": "seller", "is_seller": true}', 200);
+      });
+      addTearDown(client.close);
+
+      final updated =
+          await AuthService(request).toggleMode(mode: 'seller', client: client);
+      expect(updated.isSeller, isTrue);
+      expect(updated.modeLabel, 'Minjemin');
     });
   });
 }

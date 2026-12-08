@@ -1,17 +1,24 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:pinjemin_mobile/catalog/catalog_api.dart';
+import 'package:pinjemin_mobile/catalog/catalog_section.dart';
 import 'package:pinjemin_mobile/routes/app_router.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
+import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
+import 'package:pinjemin_mobile/screens/lokasi/nearby_items_section.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
+import 'package:pinjemin_mobile/services/location_api.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
 import 'package:pinjemin_mobile/services/theme_provider.dart';
 import 'package:pinjemin_mobile/services/transaction_api.dart';
+import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
 
 import '../catalog/fixtures.dart';
 import '../helpers/fakes.dart';
@@ -132,6 +139,119 @@ void main() {
     expect(
       Theme.of(tester.element(find.byType(HomeScreen))).brightness,
       Brightness.dark,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(PinjeminAppBar),
+        matching: find.image(const AssetImage('assets/images/logo_on_dark.png')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(TileLayer),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsWidgets,
+    );
+  });
+
+  test('ThemeProvider persists dark mode preference and reloads it', () async {
+    final provider = ThemeProvider();
+    await provider.setDark(true);
+    expect(provider.isDark, isTrue);
+
+    final reloaded = ThemeProvider();
+    await reloaded.load();
+    expect(reloaded.isDark, isTrue);
+  });
+
+  testWidgets('HomeScreen places nearby and catalog side-by-side on tablet', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(960, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final catalogClient = MockClient((_) async => page([1]));
+    addTearDown(catalogClient.close);
+    final catalogApi = CatalogApi(baseUrl: kBaseUrl, client: catalogClient);
+    addTearDown(catalogApi.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        HomeScreen(catalogApi: catalogApi),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+
+    final nearbyX = tester.getTopLeft(find.byType(NearbyItemsSection)).dx;
+    final catalogX = tester.getTopLeft(find.byType(CatalogSection)).dx;
+    expect(nearbyX, lessThan(catalogX));
+  });
+
+  testWidgets('NearbyItemsSection unlocks with position and updates 1km/2km circle', (
+    tester,
+  ) async {
+    final radii = <String>[];
+    final client = MockClient((request) async {
+      radii.add(request.url.queryParameters['radius'] ?? '');
+      return http.Response(
+        jsonEncode({
+          'items': [
+            {
+              'name': 'Tripod Mini',
+              'price': 'Rp 10.000/hari',
+              'area': 'Kukusan',
+              'distance_km': 0.5,
+              'latitude': -6.362,
+              'longitude': 106.828,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final api = LocationApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://nearby-radius.pinjemin.test',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        Scaffold(
+          body: ListView(
+            children: [
+              NearbyItemsSection(
+                api: api,
+                position: const LatLng(-6.3621, 106.8279),
+              ),
+            ],
+          ),
+        ),
+        request: FakeCookieRequest(),
+      ),
+    );
+
+    expect(find.text('Lokasi belum aktif'), findsNothing);
+    expect(find.text('Tripod Mini'), findsOneWidget);
+    expect(radii, ['1']);
+    expect(
+      tester.widget<LocationMap>(find.byType(LocationMap)).radiusMeters,
+      1000.0,
+    );
+
+    await tester.tap(find.text('2 km'));
+    await tester.pumpAndSettle();
+
+    expect(radii, ['1', '2']);
+    expect(
+      tester.widget<LocationMap>(find.byType(LocationMap)).radiusMeters,
+      2000.0,
     );
   });
 }
