@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../catalog/catalog_api.dart';
 import '../catalog/catalog_section.dart';
 import '../main.dart';
+import '../models/profile.dart';
 import '../services/auth_service.dart';
 import '../services/device_location.dart';
 import '../services/location_api.dart';
@@ -14,6 +15,7 @@ import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
 import 'barang/daftar_barang_page.dart';
+import 'barang/tambah_barang_page.dart';
 import 'kategori/browse_page.dart';
 import 'login_screen.dart';
 import 'lokasi/nearby_items_section.dart';
@@ -216,6 +218,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final brand = theme.extension<PinjeminColors>() ?? PinjeminColors.light;
     final firstName = session.profile?.firstName.trim() ?? '';
 
+    final isSeller = session.isLoggedIn && session.isSeller;
+    final badgeBg = isSeller ? colors.secondary : colors.primary;
+    final badgeFg = isSeller ? colors.primary : colors.onPrimary;
+
     return Scaffold(
       backgroundColor: colors.surface,
       appBar: const PinjeminAppBar(),
@@ -247,15 +253,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Material(
-                    color: colors.primary,
+                    color: badgeBg,
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
                       onTap: _switchingMode ? null : _toggleMode,
                       borderRadius: BorderRadius.circular(999),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                          horizontal: 11,
+                          vertical: 6,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -266,22 +272,30 @@ class _HomeScreenState extends State<HomeScreen> {
                                 height: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: colors.onPrimary,
+                                  color: badgeFg,
                                 ),
                               )
                             else
                               Icon(
-                                Icons.swap_horiz_rounded,
+                                isSeller
+                                    ? Icons.storefront_outlined
+                                    : Icons.shopping_bag_outlined,
                                 size: 15,
-                                color: colors.onPrimary,
+                                color: badgeFg,
                               ),
                             const SizedBox(width: 5),
                             Text(
-                              session.isSeller ? 'Mode Minjemin' : 'Mode Minjem',
+                              isSeller ? 'Mode Minjemin' : 'Mode Minjem',
                               style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimary,
+                                color: badgeFg,
                                 fontWeight: FontWeight.w700,
                               ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 15,
+                              color: badgeFg,
                             ),
                           ],
                         ),
@@ -292,9 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                session.isSeller
-                    ? 'Kamu sedang di mode Minjemin.'
-                    : 'Kamu sedang di mode Minjem.',
+                isSeller
+                    ? 'Kelola barang sewaan, titik jemput, dan pesanan masuk.'
+                    : 'Temukan barang sewaan di sekitar kampus atau pantau pesananmu.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: brand.mutedText,
                 ),
@@ -318,34 +332,104 @@ class _HomeScreenState extends State<HomeScreen> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: [
-                  _ShortcutPill(
-                    icon: Icons.search_rounded,
-                    label: 'Jelajahi barang',
-                    onTap: () => _openPage(const BrowsePage()),
-                  ),
-                  const SizedBox(width: 8),
-                  _ShortcutPill(
-                    icon: Icons.location_on_outlined,
-                    label: 'Lokasi saya',
-                    onTap: () => _openPrivatePage(const SavedLocationsPage()),
-                  ),
-                  const SizedBox(width: 8),
-                  _ShortcutPill(
-                    icon: Icons.inventory_2_outlined,
-                    label: 'Barang saya',
-                    onTap: () => _openPrivatePage(const DaftarBarangPage()),
-                  ),
-                  const SizedBox(width: 8),
-                  _ShortcutPill(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Transaksi',
-                    onTap: () => _openPrivatePage(const DaftarTransaksiPage()),
-                  ),
-                ],
+                children: isSeller
+                    ? [
+                        _ShortcutPill(
+                          icon: Icons.move_to_inbox_outlined,
+                          label: 'Pesanan masuk',
+                          onTap: () => _openPrivatePage(
+                            const DaftarTransaksiPage(initialIncoming: true),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Barang saya',
+                          onTap: () =>
+                              _openPrivatePage(const DaftarBarangPage()),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.location_on_outlined,
+                          label: 'Lokasi jemput',
+                          onTap: () =>
+                              _openPrivatePage(const SavedLocationsPage()),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.search_rounded,
+                          label: 'Jelajahi barang',
+                          onTap: () => _openPage(const BrowsePage()),
+                        ),
+                      ]
+                    : [
+                        _ShortcutPill(
+                          icon: Icons.search_rounded,
+                          label: 'Jelajahi barang',
+                          onTap: () => _openPage(const BrowsePage()),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.receipt_long_outlined,
+                          label: 'Pesanan saya',
+                          onTap: () => _openPrivatePage(
+                            const DaftarTransaksiPage(initialIncoming: false),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.location_on_outlined,
+                          label: 'Lokasi saya',
+                          onTap: () =>
+                              _openPrivatePage(const SavedLocationsPage()),
+                        ),
+                        const SizedBox(width: 8),
+                        _ShortcutPill(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Barang saya',
+                          onTap: () =>
+                              _openPrivatePage(const DaftarBarangPage()),
+                        ),
+                      ],
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: isSeller && session.profile != null
+                    ? Padding(
+                        key: const ValueKey('seller-workspace'),
+                        padding: const EdgeInsets.only(top: 18),
+                        child: _SellerWorkspaceCard(
+                          profile: session.profile!,
+                          brand: brand,
+                          onAddItem: () =>
+                              _openPrivatePage(const TambahBarangPage()),
+                          onMyItems: () =>
+                              _openPrivatePage(const DaftarBarangPage()),
+                          onIncomingOrders: () => _openPrivatePage(
+                            const DaftarTransaksiPage(initialIncoming: true),
+                          ),
+                          onLocations: () =>
+                              _openPrivatePage(const SavedLocationsPage()),
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('renter-workspace')),
               ),
             ),
             const SizedBox(height: 20),
+            if (isSeller) ...[
+              Text(
+                'Katalog & sekitar kampus',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             LayoutBuilder(
               builder: (context, constraints) {
                 final nearby = NearbyItemsSection(
@@ -384,6 +468,167 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _SellerWorkspaceCard extends StatelessWidget {
+  const _SellerWorkspaceCard({
+    required this.profile,
+    required this.brand,
+    required this.onAddItem,
+    required this.onMyItems,
+    required this.onIncomingOrders,
+    required this.onLocations,
+  });
+
+  final Profile profile;
+  final PinjeminColors brand;
+  final VoidCallback onAddItem;
+  final VoidCallback onMyItems;
+  final VoidCallback onIncomingOrders;
+  final VoidCallback onLocations;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final rep = profile.reputation;
+    final repText = rep.hasActivity
+        ? 'Rating ${rep.rating?.toStringAsFixed(1) ?? '-'} · ${rep.doneCount} selesai'
+        : 'Siap menerima penyewa di sekitar UI';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: brand.softYellow.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colors.secondary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.storefront_outlined,
+                  size: 19,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dasbor Minjemin',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      repText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: brand.warmText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _SellerActionTile(
+                  icon: Icons.add_circle_outline,
+                  label: 'Sewakan',
+                  onTap: onAddItem,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SellerActionTile(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Inventaris',
+                  onTap: onMyItems,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SellerActionTile(
+                  icon: Icons.move_to_inbox_outlined,
+                  label: 'Pesanan',
+                  onTap: onIncomingOrders,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onLocations,
+            icon: const Icon(Icons.location_on_outlined, size: 18),
+            label: const Text('Kelola titik penjemputan'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SellerActionTile extends StatelessWidget {
+  const _SellerActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: colors.onSurface),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LocationBar extends StatelessWidget {
   const _LocationBar({
     required this.area,
@@ -401,39 +646,100 @@ class _LocationBar extends StatelessWidget {
     final colors = theme.colorScheme;
     final hasArea = area != null;
 
-    return Material(
-      color: brand.fieldFill,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                hasArea ? Icons.location_on : Icons.location_on_outlined,
-                size: 20,
-                color: colors.onSurface,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  area ?? 'Pilih lokasi',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: hasArea ? FontWeight.w600 : FontWeight.w500,
-                    color: hasArea ? colors.onSurface : brand.mutedText,
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: hasArea ? colors.secondary : brand.softYellow,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    hasArea ? Icons.location_on : Icons.my_location_outlined,
+                    size: 19,
+                    color: hasArea ? colors.primary : colors.onSurface,
                   ),
                 ),
-              ),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 20,
-                color: brand.mutedText,
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'LOKASI KAMU',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: brand.mutedText,
+                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        area ?? 'Pilih lokasi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: brand.fieldFill,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        hasArea ? 'Ubah' : 'Atur',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: colors.onSurface,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
