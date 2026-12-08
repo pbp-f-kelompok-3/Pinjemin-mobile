@@ -10,6 +10,7 @@ import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
 import 'package:pinjemin_mobile/services/session_provider.dart';
+import 'package:pinjemin_mobile/services/theme_provider.dart';
 import 'package:pinjemin_mobile/services/transaction_api.dart';
 
 import '../catalog/fixtures.dart';
@@ -93,6 +94,44 @@ void main() {
     expect(
       AppRouter.onGenerateRoute(const RouteSettings(name: '/unknown-route')),
       isNull,
+    );
+  });
+
+  testWidgets('LeftDrawer switches between light and dark themes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 932));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final catalogClient = MockClient((_) async => page([1]));
+    addTearDown(catalogClient.close);
+    final catalogApi = CatalogApi(baseUrl: kBaseUrl, client: catalogClient);
+    addTearDown(catalogApi.close);
+    final themeProvider = ThemeProvider();
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        HomeScreen(catalogApi: catalogApi),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+        theme: themeProvider,
+      ),
+    );
+
+    expect(themeProvider.isDark, isFalse);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    final toggle = find.widgetWithText(SwitchListTile, 'Mode gelap');
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(themeProvider.isDark, isTrue);
+    expect(find.text('Tampilan gelap aktif'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(HomeScreen))).brightness,
+      Brightness.dark,
     );
   });
 }

@@ -223,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final badgeFg = isSeller ? colors.primary : colors.onPrimary;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: const PinjeminAppBar(),
       drawer: const LeftDrawer(current: 'Beranda'),
       body: RefreshIndicator(

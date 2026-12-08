@@ -766,11 +766,13 @@ class _WelcomeStep extends StatelessWidget {
                                         color: ink,
                                       ),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        'Terverifikasi lewat SSO UI',
-                                        style: text.labelLarge!.copyWith(
-                                          fontSize: 13,
-                                          color: ink,
+                                      Flexible(
+                                        child: Text(
+                                          'Terverifikasi lewat SSO UI',
+                                          style: text.labelLarge!.copyWith(
+                                            fontSize: 13,
+                                            color: ink,
+                                          ),
                                         ),
                                       ),
                                     ],

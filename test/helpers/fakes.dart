@@ -7,6 +7,7 @@ import 'package:pinjemin_mobile/main.dart';
 import 'package:pinjemin_mobile/models/profile.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
+import 'package:pinjemin_mobile/services/theme_provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -140,15 +141,29 @@ Widget wrapWithApp(
   Widget child, {
   required CookieRequest request,
   SessionProvider? session,
+  ThemeProvider? theme,
 }) {
+  final lightTheme = PinjeminTheme.build();
+  final darkTheme = theme == null ? null : PinjeminTheme.buildDark();
+  final themeProvider = theme ?? ThemeProvider();
   return MultiProvider(
     providers: [
       Provider<CookieRequest>.value(value: request),
       ChangeNotifierProvider<SessionProvider>.value(
         value: session ?? SessionProvider(),
       ),
+      ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
     ],
-    child: MaterialApp(theme: PinjeminTheme.build(), home: child),
+    child: theme == null
+        ? MaterialApp(theme: lightTheme, home: child)
+        : Builder(
+            builder: (context) => MaterialApp(
+              theme: lightTheme,
+              darkTheme: darkTheme,
+              themeMode: context.watch<ThemeProvider>().mode,
+              home: child,
+            ),
+          ),
   );
 }
 

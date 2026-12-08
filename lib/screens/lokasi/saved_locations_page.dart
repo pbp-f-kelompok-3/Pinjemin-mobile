@@ -124,7 +124,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: const PinjeminAppBar(title: 'Lokasi Saya'),
       drawer: const LeftDrawer(current: 'Lokasi Saya'),
       body: FutureBuilder<List<PickupLocation>>(

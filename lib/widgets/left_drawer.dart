@@ -11,6 +11,7 @@ import '../screens/login_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
+import '../services/theme_provider.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key, this.current, this.onTambahBarang});
@@ -45,8 +46,16 @@ class LeftDrawer extends StatelessWidget {
     final session = context.watch<SessionProvider>();
     final profile = session.profile;
     final isSeller = session.isSeller;
+    ThemeProvider? themeProvider;
+    try {
+      themeProvider = context.watch<ThemeProvider>();
+    } catch (_) {
+      themeProvider = null;
+    }
     final theme = Theme.of(context);
     final colors = theme.extension<PinjeminColors>()!;
+    final isDark =
+        themeProvider?.isDark ?? theme.brightness == Brightness.dark;
 
     final browseTile = ListTile(
       selected: current == 'Jelajahi Barang',
@@ -213,6 +222,22 @@ class LeftDrawer extends StatelessWidget {
                 title: const Text('Bantuan'),
                 onTap: () => _openFromHome(context, const HelpCenterScreen()),
               ),
+              if (themeProvider case final tp?) ...[
+                const Divider(),
+                SwitchListTile(
+                  secondary: Icon(
+                    isDark
+                        ? Icons.dark_mode_outlined
+                        : Icons.light_mode_outlined,
+                  ),
+                  title: const Text('Mode gelap'),
+                  subtitle: Text(
+                    isDark ? 'Tampilan gelap aktif' : 'Tampilan terang',
+                  ),
+                  value: isDark,
+                  onChanged: tp.setDark,
+                ),
+              ],
             ],
           ),
         ),
