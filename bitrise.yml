@@ -1,0 +1,23 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: flutter
+
+workflows:
+  android_release:
+    steps:
+    - git-clone@8: {}
+    - flutter-installer@1:
+        inputs:
+        - version: "3.47.9"
+    - script@1:
+        title: Test and build the Android APK
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -euo pipefail
+            flutter pub get
+            flutter test --no-pub
+            flutter build apk --release --no-pub
+            mkdir -p "$BITRISE_DEPLOY_DIR"
+            cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/pinjemin-android.apk"
+    - deploy-to-bitrise-io@2: {}

@@ -12,7 +12,7 @@ import 'catalog_actions.dart';
 import 'catalog_api.dart';
 import 'catalog_models.dart';
 import 'catalog_photo.dart';
-import 'catalog_schedule.dart';
+import '../screens/transaksi/checkout_page.dart';
 
 class CatalogDetail extends StatefulWidget {
   const CatalogDetail({
@@ -112,7 +112,7 @@ class _CatalogDetailState extends State<CatalogDetail> {
             child: Text(
               '${item.nama}\n${item.jenisLabel} · ${item.tarifLabel}\n'
               '${item.areaLabel}\n\nKontak tetap terlindungi. '
-              'Langkah berikutnya hanya pratinjau; tidak membuat pesanan.',
+              'Pilih jadwal sebelum menyimpan draft pesanan.',
             ),
           ),
           actions: [
@@ -146,8 +146,7 @@ class _CatalogDetailState extends State<CatalogDetail> {
       }
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) =>
-              CatalogSchedule(item: latest, canContinue: canContinue),
+          builder: (_) => CheckoutPage(item: latest, canContinue: canContinue),
         ),
       );
     } on CatalogException catch (error) {

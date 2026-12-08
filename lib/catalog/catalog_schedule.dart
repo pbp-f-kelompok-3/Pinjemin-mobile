@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 import 'catalog_models.dart';
 
@@ -17,11 +18,13 @@ class CatalogSchedule extends StatefulWidget {
     required this.item,
     required this.canContinue,
     this.now,
+    this.saveDraft,
   });
 
   final CatalogItem item;
   final Future<bool> Function() canContinue;
   final DateTime Function()? now;
+  final Future<void> Function(BuildContext, DateTime, int)? saveDraft;
 
   @override
   State<CatalogSchedule> createState() => _CatalogScheduleState();
@@ -205,6 +208,21 @@ class _CatalogScheduleState extends State<CatalogSchedule> {
     }
   }
 
+  Future<void> _save(DateTime start, int days) async {
+    if (!_canUsePage || _checking) return;
+    setState(() {
+      _checking = true;
+      _checkError = null;
+    });
+    try {
+      await widget.saveDraft!(context, start, days);
+    } on ApiException catch (error) {
+      if (_canUsePage) setState(() => _checkError = error.message);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   String _total(int days) {
     final cents = _free ? 0 : (widget.item.tarifPerHari * 100).round() * days;
     final whole = (cents ~/ 100).toString().replaceAllMapped(
@@ -222,7 +240,11 @@ class _CatalogScheduleState extends State<CatalogSchedule> {
     final session = context.watch<SessionProvider?>();
     final preview = _preview;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih jadwal (pratinjau)')),
+      appBar: AppBar(
+        title: Text(
+          widget.saveDraft == null ? 'Pilih jadwal (pratinjau)' : 'Checkout',
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -240,7 +262,7 @@ class _CatalogScheduleState extends State<CatalogSchedule> {
               ),
               Text('${widget.item.jenisLabel} · ${widget.item.tarifLabel}'),
               const SizedBox(height: 12),
-              const Text(_previewNotice),
+              if (widget.saveDraft == null) const Text(_previewNotice),
               const SizedBox(height: 16),
               if (preview == null)
                 ..._form(context)
@@ -252,9 +274,34 @@ class _CatalogScheduleState extends State<CatalogSchedule> {
                 Text('Mulai: ${_formatWib(preview.startUtc)}'),
                 Text('Durasi: ${preview.days} hari'),
                 ..._estimates(preview.startUtc, preview.days),
+                if (_checkError case final error?)
+                  Text(
+                    error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                if (widget.saveDraft != null) ...[
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _checking
+                        ? null
+                        : () => _save(preview.startUtc, preview.days),
+                    child: Text(_checking ? 'Menyimpan…' : 'Simpan draft'),
+                  ),
+                  TextButton(
+                    onPressed: _checking
+                        ? null
+                        : () => setState(() {
+                            _preview = null;
+                            _checkError = null;
+                          }),
+                    child: const Text('Ubah jadwal'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: _back,
+                  onPressed: _checking ? null : _back,
                   child: const Text('Kembali ke detail'),
                 ),
               ],

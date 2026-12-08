@@ -2,7 +2,7 @@
 
 Pinjemin Mobile adalah aplikasi Flutter untuk meminjam dan menyewakan barang antarmahasiswa Universitas Indonesia. Barang yang hanya dibutuhkan sesekali, seperti kabel rol untuk acara atau koper untuk pulang, bisa dipinjam dari mahasiswa lain. Aplikasi ini melanjutkan proyek web Pinjemin dengan tema *Sustainable Living*.
 
-Alurnya dimulai dari masuk dengan SSO UI. Setelah masuk, pengguna bisa melihat profil, mengelola barang dan titik penjemputan, serta membuka riwayat transaksi. Beberapa kegiatan, seperti mengubah profil atau menindaklanjuti pesanan, masih dilakukan melalui situs Pinjemin.
+Alurnya dimulai dari masuk dengan SSO UI. Setelah masuk, pengguna bisa melihat profil, mengelola barang dan titik penjemputan, serta membuka riwayat transaksi. Checkout, pembayaran sandbox, dan serah terima pesanan dapat diakses dari aplikasi. Pengaturan profil tertentu masih tersedia di situs Pinjemin.
 
 ## Anggota Kelompok dan Pembagian Modul
 
@@ -68,22 +68,22 @@ Di **Beranda**, fitur **Pilih lokasi** menampilkan nama wilayah dari posisi pera
 
 ### Manajemen Transaksi
 
-Menu **Transaksi** di Flutter berfokus pada riwayat dan detail pesanan. Untuk membuat atau menindaklanjuti pesanan, pengguna memakai situs Pinjemin.
+Mulai dari **Jelajahi Barang** dengan akun peminjam. Pilih barang milik akun lain dan masukkan tanggal mulai dalam WIB serta durasi. Setelah draft tersimpan, buka detail untuk mengajukan pesanan. **Pesanan Saya** menampilkan pesanan sebagai peminjam dan **Pesanan Masuk** menampilkan pesanan yang sudah diajukan kepada pemilik.
 
-| Operasi | Alur dan aturan | Pelaku | Ketersediaan |
-| --- | --- | --- | --- |
-| **Create** | Memilih barang dan mengisi tanggal mulai serta durasi di **Checkout**. Peminjam dapat menyimpan pesanan sebagai draft atau mengajukannya. Biaya mengikuti tarif dan durasi untuk barang sewa. | Peminjam | Web |
-| **Read** | Membuka riwayat, menyaring berdasarkan status, lalu membaca detail seperti jadwal, biaya, status pembayaran, dan titik penjemputan jika tersedia. Di web, pemilik juga dapat membuka **Pesanan Masuk**. | Peminjam dan pemilik barang terkait | Mobile untuk riwayat dan detail, web untuk riwayat dan pesanan masuk |
-| **Update** | Mengubah jadwal selama status pesanan mengizinkan. Setelah diajukan, status diperbarui melalui tindakan seperti pembayaran, pemeriksaan pesanan, serah terima, penyelesaian, atau pembatalan sesuai peran dan statusnya. Pesanan yang dibatalkan tetap tercatat. | Peminjam, pemilik barang, dan sistem sesuai tahapan | Web |
-| **Delete** | Menghapus draft pesanan milik sendiri jika syarat penghapusan terpenuhi. Pesanan yang sudah diajukan mengikuti alur pembatalan. | Peminjam | Web |
+| Operasi | Alur di Flutter | Pelaku |
+| --- | --- | --- |
+| **Create** | Simpan draft dari Checkout dan ajukan dari detail. Barang gratis langsung dikonfirmasi. Barang sewa menunggu pembayaran Midtrans Sandbox. | Peminjam |
+| **Read** | Filter riwayat dan buka detail untuk melihat jadwal, tahap pesanan, rincian biaya, pembayaran, dan titik jemput sesuai hak akses. | Peminjam dan pemilik terkait |
+| **Update** | Ubah jadwal saat draft atau sebelum batas pembayaran. Buka pembayaran sandbox atau periksa hasilnya. Setelah serah terima, peminjam menandai barang diterima dan pemilik menandai barang dikembalikan. | Peminjam atau pemilik sesuai tahap |
+| **Delete** | Hapus draft atau batalkan pesanan yang memenuhi syarat sebelum jadwal mulai dan sebelum barang diterima. Riwayat pesanan yang dibatalkan tetap terlihat. | Peminjam |
 
-Flutter memuat riwayat dari endpoint yang tercantum di bagian integrasi. Riwayat tampil jika endpoint tersebut tersedia di server yang digunakan.
+Django menghitung total, memeriksa jadwal, dan mengotorisasi perubahan status. Pembayaran memakai sandbox dan mengikuti konfigurasi Midtrans Django. Sesudah kembali ke aplikasi dari halaman pembayaran, buka **Periksa pembayaran** jika status belum diperbarui. Pemilik dapat membuka laporan pendapatan simulasi di situs Pinjemin.
 
 ## Integrasi Flutter dan Django
 
 Flutter mengirim permintaan HTTP ke backend Pinjemin. Untuk rute akun, barang, dan lokasi tersimpan, Django menggunakan sesi pengguna untuk memeriksa hak akses. Formulir barang dikirim sebagai `multipart/form-data` agar foto bisa ikut diunggah, sedangkan data lokasi tersimpan dikirim sebagai JSON. Setelah perubahan berhasil, Flutter memperbarui data halaman dari respons atau memuat ulang daftar.
 
-Tabel berikut mencatat rute yang digunakan klien Flutter. Rute web untuk mengelola profil, kategori, dan pesanan dijelaskan pada bagian modul masing-masing.
+Tabel berikut mencatat rute yang digunakan klien Flutter. API transaksi di Django memakai serializer dan view Django REST Framework. Flutter mengirim cookie sesi, mengirim token CSRF pada perubahan, dan menampilkan status serta aksi yang dikembalikan server. Mobile dan situs PWS membaca pesanan dari database Django yang sama.
 
 | Modul | Metode dan rute | Kegunaan |
 | --- | --- | --- |
@@ -95,7 +95,9 @@ Tabel berikut mencatat rute yang digunakan klien Flutter. Rute web untuk mengelo
 | Lokasi | `GET`, `POST /api/lokasi-penjemputan/` | Membaca daftar dan menyimpan titik penjemputan. |
 | Lokasi | `PATCH`, `DELETE /api/lokasi-penjemputan/{id}/` | Memperbarui dan menonaktifkan titik penjemputan. |
 | Lokasi | `POST /lokasi/terkini/`, `GET /api/barang-terdekat/` | Mencari nama wilayah dan barang dalam radius tertentu. |
-| Transaksi | `GET /api/pesanan/` | Rute yang diminta Flutter untuk memuat riwayat. Rute ini perlu tersedia di server yang digunakan. |
+| Transaksi | `GET`, `POST /api/pesanan/` | Memuat riwayat menurut peran dan menyimpan draft. |
+| Transaksi | `GET`, `PATCH`, `DELETE /api/pesanan/{uuid}/` | Membaca detail, mengubah jadwal, atau menghapus draft. |
+| Transaksi | `POST /api/pesanan/{uuid}/{aksi}/` | Aksi `submit`, `cancel`, `pay`, `check-payment`, `receive`, dan `return`, sesuai peran dan status. |
 
 **SSO UI** menangani autentikasi pengguna melalui WebView. **OpenStreetMap** menyediakan peta dasar untuk pratinjau lokasi, penempatan pin, dan pencarian barang terdekat.
 
@@ -112,7 +114,13 @@ Untuk menguji lokasi saat ini dan pencarian barang terdekat, aktifkan lokasi per
 
 Jalankan `flutter test` untuk tes aplikasi atau `flutter test test/widgets/navigation_test.dart` untuk tes navigasi. Di repo Django, jalankan `python manage.py test locations.test_api` untuk tes API lokasi.
 
+## Build dan demo Android
+
+Jalankan `flutter test`, lalu `flutter build apk --release`. Flutter menulis APK ke `build/app/outputs/flutter-apk/app-release.apk`. Workflow `android_release` di `bitrise.yml` memasang Flutter 3.47.9, menjalankan tes, membangun APK, dan mengekspornya sebagai artefak Bitrise.
+
+Untuk demo, gunakan dua akun. Ajukan pesanan gratis dari APK, cari UUID pesanan yang sama pada daftar pesanan masuk di PWS, lalu uji penerimaan dan pengembalian. Untuk sewa, gunakan Midtrans Sandbox dan periksa hasil pembayaran dari detail pesanan. Build APK terhubung ke PWS kelompok setelah API transaksi dideploy.
+
 ## Tautan
 
 - [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
-- Tautan APK menyusul setelah rilis.
+- [Unduh APK melalui GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases). APK final tersedia setelah rilis dipublikasikan.
