@@ -441,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: _catalog,
                   api: widget.catalogApi,
                 );
-                if (constraints.maxWidth >= 720) {
+                if (constraints.maxWidth >= 840) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

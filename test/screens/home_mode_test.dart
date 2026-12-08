@@ -1,0 +1,98 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pinjemin_mobile/catalog/catalog_api.dart';
+import 'package:pinjemin_mobile/routes/app_router.dart';
+import 'package:pinjemin_mobile/screens/home_screen.dart';
+import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
+import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
+import 'package:pinjemin_mobile/services/session_provider.dart';
+import 'package:pinjemin_mobile/services/transaction_api.dart';
+
+import '../catalog/fixtures.dart';
+import '../helpers/fakes.dart';
+
+void main() {
+  setUpAll(setUpTestEnvironment);
+  setUp(() => mockStoredSession());
+
+  testWidgets(
+    'HomeScreen adapts UI between Minjem and Minjemin modes and locks nearby map',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 932));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final catalogClient = MockClient((_) async => page([1]));
+      addTearDown(catalogClient.close);
+      final catalogApi = CatalogApi(baseUrl: kBaseUrl, client: catalogClient);
+      addTearDown(catalogApi.close);
+      final session = SessionProvider()..setProfile(sampleProfile(mode: 'renter'));
+
+      await pumpSettled(
+        tester,
+        wrapWithApp(
+          HomeScreen(catalogApi: catalogApi),
+          request: FakeCookieRequest(),
+          session: session,
+        ),
+      );
+
+      expect(find.text('LOKASI KAMU'), findsOneWidget);
+      expect(find.text('Lokasi belum aktif'), findsOneWidget);
+      expect(find.text('Mode Minjem'), findsOneWidget);
+      expect(find.text('Dasbor Minjemin'), findsNothing);
+
+      session.setProfile(sampleProfile(mode: 'seller'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mode Minjemin'), findsOneWidget);
+      expect(find.text('Dasbor Minjemin'), findsOneWidget);
+      expect(find.text('Kelola titik penjemputan'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'DaftarTransaksiPage opens Pesanan Masuk by default in Minjemin mode',
+    (tester) async {
+      final client = MockClient((_) async => http.Response(jsonEncode([]), 200));
+      addTearDown(client.close);
+      final api = TransactionApi(
+        FakeCookieRequest(),
+        baseUrl: 'https://transaksi-mode.pinjemin.test',
+        client: client,
+      );
+      addTearDown(api.close);
+
+      await pumpSettled(
+        tester,
+        wrapWithApp(
+          DaftarTransaksiPage(api: api),
+          request: FakeCookieRequest(),
+          session: SessionProvider()..setProfile(sampleProfile(mode: 'seller')),
+        ),
+      );
+
+      final toggle = tester.widget<SegmentedButton<bool>>(
+        find.byType(SegmentedButton<bool>),
+      );
+      expect(toggle.selected, {true});
+      expect(
+        find.text('Pantau pesanan masuk untuk barang yang kamu sewakan.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test('AppRouter resolves named routes and returns null for unknown routes', () {
+    expect(
+      AppRouter.onGenerateRoute(const RouteSettings(name: AppRoutes.savedLocations)),
+      isNotNull,
+    );
+    expect(
+      AppRouter.onGenerateRoute(const RouteSettings(name: '/unknown-route')),
+      isNull,
+    );
+  });
+}

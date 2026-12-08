@@ -111,4 +111,29 @@ void main() {
       expect(methods, ['GET', 'POST', 'PATCH', 'DELETE']);
     },
   );
+
+  test(
+    'savedLocations falls back to cached locations when offline',
+    () async {
+      mockStoredSession();
+      var online = true;
+      final api = LocationApi(
+        FakeCookieRequest(),
+        baseUrl: 'https://offline-cache.pinjemin.test',
+        client: MockClient((request) async {
+          if (!online) throw http.ClientException('offline');
+          return http.Response(jsonEncode([location]), 200);
+        }),
+      );
+      addTearDown(api.close);
+
+      final first = await api.savedLocations();
+      expect(first.single.label, 'Kos Kukusan');
+
+      online = false;
+      final cached = await api.savedLocations();
+      expect(cached.single.label, 'Kos Kukusan');
+      expect(api.cachedLocations?.single.id, 17);
+    },
+  );
 }

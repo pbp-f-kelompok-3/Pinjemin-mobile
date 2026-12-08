@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/models/barang.dart';
 import 'package:pinjemin_mobile/screens/barang/daftar_barang_page.dart';
 import 'package:pinjemin_mobile/screens/barang/tambah_barang_page.dart';
+import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
 import 'package:pinjemin_mobile/services/barang_api.dart';
 import 'package:pinjemin_mobile/services/location_api.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
@@ -227,6 +228,9 @@ void main() {
       await tester.enterText(textField('Tarif sewa per hari (Rp)'), '25000');
       await selectOption(tester, 'Kategori', 'Elektronik');
       await selectOption(tester, 'Lokasi penjemputan', 'Stasiun UI');
+      expect(find.byType(LocationMap), findsOneWidget);
+      expect(find.text('Depok'), findsOneWidget);
+      await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(find.text('Isi nama barang.'), findsNothing);

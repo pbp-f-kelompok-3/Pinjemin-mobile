@@ -208,7 +208,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
 
           return LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth >= 720) {
+              if (constraints.maxWidth >= 840) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
