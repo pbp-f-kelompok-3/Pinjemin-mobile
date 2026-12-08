@@ -548,7 +548,21 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
                       _change('pickup_location', () => _pickupLocation = id),
             validator: (id) => id == null ? 'Pilih lokasi penjemputan.' : null,
           ),
-        if (selectedLocation != null) _locationPreviewCard(selectedLocation),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            child: selectedLocation == null
+                ? const SizedBox.shrink()
+                : KeyedSubtree(
+                    key: ValueKey(selectedLocation.id),
+                    child: _locationPreviewCard(selectedLocation),
+                  ),
+          ),
+        ),
         if (_loadingLocations) const LinearProgressIndicator(),
         if (_locationsError case final error?) _retry(error, _loadLocations),
         if (!_loadingLocations && _locationsError == null && locations.isEmpty)

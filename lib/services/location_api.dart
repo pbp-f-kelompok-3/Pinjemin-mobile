@@ -14,9 +14,12 @@ class LocationApi {
     : _client = client ?? http.Client();
 
   static const _pickups = '/api/lokasi-penjemputan/';
+  static final Map<String, List<PickupLocation>> _cache = {};
   final CookieRequest _session;
   final http.Client _client;
   final String baseUrl;
+
+  List<PickupLocation>? get cachedLocations => _cache[baseUrl];
 
   void close() => _client.close();
 
@@ -81,16 +84,28 @@ class LocationApi {
     authenticated: false,
   );
 
-  Future<List<PickupLocation>> savedLocations() => _call(
-    'GET',
-    _pickups,
-    (data) => (data as List)
-        .map(
-          (location) =>
-              PickupLocation.fromJson(location as Map<String, dynamic>),
-        )
-        .toList(),
-  );
+  Future<List<PickupLocation>> savedLocations() async {
+    try {
+      final list = await _call(
+        'GET',
+        _pickups,
+        (data) => (data as List)
+            .map(
+              (location) =>
+                  PickupLocation.fromJson(location as Map<String, dynamic>),
+            )
+            .toList(),
+      );
+      _cache[baseUrl] = List.unmodifiable(list);
+      return list;
+    } on ApiException catch (error) {
+      final cached = _cache[baseUrl];
+      if (error.message == kNetworkErrorMessage && cached != null) {
+        return List.of(cached);
+      }
+      rethrow;
+    }
+  }
 
   Future<PickupLocation> save({
     required String label,

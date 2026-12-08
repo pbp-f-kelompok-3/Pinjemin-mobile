@@ -139,91 +139,112 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
             ],
           ),
           const SizedBox(height: 12),
-          if (!unlocked) ...[
-            _LockedMapPreview(
-              loading: _loading,
-              onUnlock: () => _search(refreshPosition: true),
-            ),
-            if (_error case final error?) ...[
-              const SizedBox(height: 10),
-              Text(
-                error,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.error,
-                ),
-              ),
-            ],
-          ] else ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 1, label: Text('1 km')),
-                  ButtonSegment(value: 2, label: Text('2 km')),
-                ],
-                selected: {_radius},
-                onSelectionChanged: _loading
-                    ? null
-                    : (selection) {
-                        setState(() => _radius = selection.single);
-                        _search();
-                      },
-              ),
-            ),
-            const SizedBox(height: 12),
-            LocationMap(
-              key: ValueKey((_position, _radius)),
-              initialCenter: _position!,
-              initialZoom: _radius >= 2 ? 13 : 14,
-              point: _position,
-              radiusMeters: _radius * 1000.0,
-              items: items ?? const [],
-              height: 240,
-              borderRadius: const BorderRadius.all(Radius.circular(14)),
-            ),
-            if (_loading) ...[
-              const SizedBox(height: 8),
-              const LinearProgressIndicator(),
-            ],
-            if (_error case final error?) ...[
-              const SizedBox(height: 8),
-              Text(error, style: TextStyle(color: colors.error)),
-            ],
-            if (items != null) ...[
-              const SizedBox(height: 10),
-              if (items.isEmpty)
-                Text(
-                  'Belum ada barang dalam radius $_radius km.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                )
-              else ...[
-                Text(
-                  'Lokasi barang di peta hanya perkiraan.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                for (final item in items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.place_outlined),
-                    title: Text(item.name),
-                    subtitle: Text(
-                      '${item.area} · ${item.distanceKm.toStringAsFixed(2)} km',
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              child: !unlocked
+                  ? Column(
+                      key: const ValueKey('locked'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LockedMapPreview(
+                          loading: _loading,
+                          onUnlock: () => _search(refreshPosition: true),
+                        ),
+                        if (_error case final error?) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            error,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.error,
+                            ),
+                          ),
+                        ],
+                      ],
+                    )
+                  : Column(
+                      key: const ValueKey('unlocked'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SegmentedButton<int>(
+                            segments: const [
+                              ButtonSegment(value: 1, label: Text('1 km')),
+                              ButtonSegment(value: 2, label: Text('2 km')),
+                            ],
+                            selected: {_radius},
+                            onSelectionChanged: _loading
+                                ? null
+                                : (selection) {
+                                    setState(() => _radius = selection.single);
+                                    _search();
+                                  },
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LocationMap(
+                          key: ValueKey((_position, _radius)),
+                          initialCenter: _position!,
+                          initialZoom: _radius >= 2 ? 13 : 14,
+                          point: _position,
+                          radiusMeters: _radius * 1000.0,
+                          items: items ?? const [],
+                          height: 240,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(14),
+                          ),
+                        ),
+                        if (_loading) ...[
+                          const SizedBox(height: 8),
+                          const LinearProgressIndicator(),
+                        ],
+                        if (_error case final error?) ...[
+                          const SizedBox(height: 8),
+                          Text(error, style: TextStyle(color: colors.error)),
+                        ],
+                        if (items != null) ...[
+                          const SizedBox(height: 10),
+                          if (items.isEmpty)
+                            Text(
+                              'Belum ada barang dalam radius $_radius km.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              'Lokasi barang di peta hanya perkiraan.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            for (final item in items)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.place_outlined),
+                                title: Text(item.name),
+                                subtitle: Text(
+                                  '${item.area} · ${item.distanceKm.toStringAsFixed(2)} km',
+                                ),
+                                trailing: Text(
+                                  item.price,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ],
                     ),
-                    trailing: Text(
-                      item.price,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-          ],
+            ),
+          ),
         ],
       ),
     );

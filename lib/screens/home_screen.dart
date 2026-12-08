@@ -346,13 +346,37 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            NearbyItemsSection(
-              api: _locationApi,
-              position: _position,
-              onPositionUpdated: _syncPosition,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final nearby = NearbyItemsSection(
+                  api: _locationApi,
+                  position: _position,
+                  onPositionUpdated: _syncPosition,
+                );
+                final catalog = CatalogSection(
+                  key: _catalog,
+                  api: widget.catalogApi,
+                );
+                if (constraints.maxWidth >= 720) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: nearby),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 6, child: catalog),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    nearby,
+                    const SizedBox(height: 20),
+                    catalog,
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 20),
-            CatalogSection(key: _catalog, api: widget.catalogApi),
           ],
         ),
       ),
