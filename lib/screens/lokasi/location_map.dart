@@ -32,7 +32,18 @@ class LocationMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final tileLayer = TileLayer(
+      urlTemplate: const String.fromEnvironment(
+        'OSM_TILE_URL',
+        defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      ),
+      userAgentPackageName: 'id.ac.ui.pbp.pinjemin',
+      panBuffer: 0,
+    );
+
     return SizedBox(
       height: height,
       child: ClipRRect(
@@ -52,14 +63,18 @@ class LocationMap extends StatelessWidget {
             onTap: (_, selected) => onPointSelected?.call(selected),
           ),
           children: [
-            TileLayer(
-              urlTemplate: const String.fromEnvironment(
-                'OSM_TILE_URL',
-                defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              ),
-              userAgentPackageName: 'id.ac.ui.pbp.pinjemin',
-              panBuffer: 0,
-            ),
+            if (isDark)
+              ColorFiltered(
+                colorFilter: const ColorFilter.matrix([
+                  -0.82, 0, 0, 0, 225,
+                  0, -0.82, 0, 0, 225,
+                  0, 0, -0.82, 0, 225,
+                  0, 0, 0, 1, 0,
+                ]),
+                child: tileLayer,
+              )
+            else
+              tileLayer,
             if (point case final center?)
               if (radiusMeters case final meters?)
                 CircleLayer(
@@ -104,8 +119,11 @@ class LocationMap extends StatelessWidget {
                   ),
               ],
             ),
-            const SimpleAttributionWidget(
-              source: Text('OpenStreetMap contributors'),
+            RichAttributionWidget(
+              showFlutterMapAttribution: false,
+              attributions: [
+                TextSourceAttribution('OpenStreetMap contributors'),
+              ],
             ),
           ],
         ),

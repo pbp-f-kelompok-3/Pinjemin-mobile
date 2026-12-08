@@ -20,11 +20,14 @@ class PinjeminAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final signedIn = context.watch<SessionProvider>().isLoggedIn;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppBar(
       title: title != null
           ? Text(title!)
           : Image.asset(
-              'assets/images/logo.png',
+              isDark
+                  ? 'assets/images/logo_on_dark.png'
+                  : 'assets/images/logo.png',
               height: 28,
               semanticLabel: 'Pinjemin',
             ),

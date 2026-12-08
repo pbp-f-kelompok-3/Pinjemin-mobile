@@ -104,7 +104,7 @@ void main() {
     await tester.ensureVisible(menuButton);
     await tester.tap(menuButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(find.text('Hapus lokasi'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
     await tester.pump(const Duration(milliseconds: 200));
