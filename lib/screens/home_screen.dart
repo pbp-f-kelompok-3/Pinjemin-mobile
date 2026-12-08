@@ -9,6 +9,7 @@ import '../main.dart';
 import '../services/auth_service.dart';
 import '../services/device_location.dart';
 import '../services/location_api.dart';
+import '../services/private_request.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
@@ -34,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   LatLng? _position;
   String? _area;
   DateTime? _detectedAt;
+  bool _switchingMode = false;
 
   @override
   void initState() {
@@ -182,6 +184,30 @@ class _HomeScreenState extends State<HomeScreen> {
     requireSession(context, () => _openPage(page));
   }
 
+  Future<void> _toggleMode() async {
+    if (_switchingMode) return;
+    setState(() => _switchingMode = true);
+    final session = context.read<SessionProvider>();
+    final auth = AuthService(context.read<CookieRequest>());
+    try {
+      final updated = await privateRequest(context, auth.toggleMode);
+      if (!mounted) return;
+      session.setProfile(updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil beralih ke mode ${updated.modeLabel}.'),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _switchingMode = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionProvider>();
@@ -220,20 +246,45 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.primary,
+                  Material(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      onTap: _switchingMode ? null : _toggleMode,
                       borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      session.isSeller ? 'Mode Minjemin' : 'Mode Minjem',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.onPrimary,
-                        fontWeight: FontWeight.w700,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_switchingMode)
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colors.onPrimary,
+                                ),
+                              )
+                            else
+                              Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 15,
+                                color: colors.onPrimary,
+                              ),
+                            const SizedBox(width: 5),
+                            Text(
+                              session.isSeller ? 'Mode Minjemin' : 'Mode Minjem',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

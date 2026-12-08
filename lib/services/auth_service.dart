@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../models/profile.dart';
@@ -150,6 +151,120 @@ class AuthService {
     // The endpoint only answers false when the session is gone
     if (data['status'] != true) throw const SessionExpiredException();
     return Profile.fromJson(data['profile']);
+  }
+
+  /// Switches the active account mode ('renter' or 'seller') and returns the
+  /// refreshed profile.
+  Future<Profile> toggleMode({String? mode, http.Client? client}) async {
+    await request.init();
+    syncCsrfHeaders();
+    final ownClient = client == null;
+    final httpClient = client ?? http.Client();
+    try {
+      final url = Uri.parse('$baseUrl/akun/mode/toggle/');
+      final outgoing = http.Request('POST', url)
+        ..followRedirects = false
+        ..headers['Accept'] = 'application/json'
+        ..headers['X-Requested-With'] = 'XMLHttpRequest'
+        ..headers['X-CSRFToken'] = request.cookies['csrftoken']?.value ?? '';
+      if (mode != null) {
+        outgoing.bodyFields = {'mode': mode};
+      }
+      if (!kIsWeb) {
+        outgoing.headers['Origin'] = url.origin;
+        final cookie = request.headers['cookie'];
+        if (cookie != null) outgoing.headers['Cookie'] = cookie;
+      }
+      final streamed = await httpClient
+          .send(outgoing)
+          .timeout(const Duration(seconds: 12));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode == 302 ||
+          SessionExpiredException.matches(response)) {
+        throw const SessionExpiredException();
+      }
+      if (response.statusCode != 200) {
+        throw const ApiException('Mode akun belum dapat diubah. Coba lagi.');
+      }
+      return await fetchProfile();
+    } on TimeoutException {
+      throw const ApiException(kNetworkErrorMessage);
+    } on http.ClientException {
+      throw const ApiException(kNetworkErrorMessage);
+    } finally {
+      if (ownClient) httpClient.close();
+    }
+  }
+
+  /// Updates the user's profile fields (and optional photo) via
+  /// POST /akun/profil/edit/ and returns the refreshed profile.
+  Future<Profile> updateProfile({
+    required String phone,
+    required String location,
+    required String bio,
+    String? photoName,
+    Uint8List? photoBytes,
+    bool removePhoto = false,
+    http.Client? client,
+  }) async {
+    await request.init();
+    syncCsrfHeaders();
+    final ownClient = client == null;
+    final httpClient = client ?? http.Client();
+    try {
+      final url = Uri.parse('$baseUrl/akun/profil/edit/');
+      final outgoing = http.MultipartRequest('POST', url)
+        ..followRedirects = false
+        ..headers['X-CSRFToken'] = request.cookies['csrftoken']?.value ?? ''
+        ..fields.addAll({
+          'phone': phone,
+          'location': location,
+          'bio': bio,
+          if (removePhoto && photoBytes == null) 'remove_photo': 'on',
+        });
+      if (!kIsWeb) {
+        outgoing.headers['Origin'] = url.origin;
+        final cookie = request.headers['cookie'];
+        if (cookie != null) outgoing.headers['Cookie'] = cookie;
+      }
+      if (photoBytes != null && photoName != null) {
+        final ext = photoName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+        outgoing.files.add(
+          http.MultipartFile.fromBytes(
+            'photo',
+            photoBytes,
+            filename: photoName,
+            contentType: MediaType('image', ext),
+          ),
+        );
+      }
+      final streamed = await httpClient
+          .send(outgoing)
+          .timeout(const Duration(seconds: 60));
+      final response = await http.Response.fromStream(streamed);
+      if (SessionExpiredException.matches(response)) {
+        throw const SessionExpiredException();
+      }
+      if (response.statusCode == 302 || response.statusCode == 303) {
+        final redirectTarget = response.headers['location'] ?? '';
+        if (redirectTarget.contains('login')) {
+          throw const SessionExpiredException();
+        }
+        return await fetchProfile();
+      }
+      if (response.statusCode == 200) {
+        throw const ApiException(
+          'Periksa kembali format nomor WhatsApp, foto, atau bio yang diisi.',
+        );
+      }
+      throw const ApiException('Profil belum dapat diperbarui. Coba lagi.');
+    } on TimeoutException {
+      throw const ApiException(kNetworkErrorMessage);
+    } on http.ClientException {
+      throw const ApiException(kNetworkErrorMessage);
+    } finally {
+      if (ownClient) httpClient.close();
+    }
   }
 
   /// Ends the Django session before clearing its local copy.

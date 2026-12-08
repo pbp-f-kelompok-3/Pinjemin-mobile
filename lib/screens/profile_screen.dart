@@ -9,6 +9,7 @@ import '../services/private_request.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
+import 'edit_profile_page.dart';
 
 /// The logged-in user's own profile, read from [SessionProvider] and
 /// refreshed from the server each time the screen opens.
@@ -21,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggingOut = false;
+  bool _switchingMode = false;
 
   @override
   void initState() {
@@ -39,6 +41,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) session.setProfile(profile);
     } catch (_) {
       // Keep the cached profile
+    }
+  }
+
+  Future<void> _openEditProfile(Profile profile) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditProfilePage(profile: profile)),
+    );
+    if (mounted && saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui.')),
+      );
+    }
+  }
+
+  Future<void> _switchMode(String targetMode) async {
+    final session = context.read<SessionProvider>();
+    final currentMode = session.profile?.mode;
+    if (_switchingMode || currentMode == targetMode) return;
+    setState(() => _switchingMode = true);
+    final auth = AuthService(context.read<CookieRequest>());
+    try {
+      final updated = await privateRequest(
+        context,
+        () => auth.toggleMode(mode: targetMode),
+      );
+      if (!mounted) return;
+      session.setProfile(updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Berhasil beralih ke mode ${updated.modeLabel}.'),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _switchingMode = false);
     }
   }
 
@@ -75,13 +116,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
               children: [
-                _ProfileHeader(profile: profile),
-                const SizedBox(height: 24),
+                _ProfileHeader(
+                  profile: profile,
+                  onEdit: () => _openEditProfile(profile),
+                ),
+                const SizedBox(height: 20),
+                _ModeCard(
+                  profile: profile,
+                  switching: _switchingMode,
+                  onChanged: _switchMode,
+                ),
+                const SizedBox(height: 16),
                 _CompletenessCard(completeness: profile.completeness),
                 const SizedBox(height: 16),
                 _ReputationCard(reputation: profile.reputation),
                 const SizedBox(height: 16),
-                _AboutCard(profile: profile),
+                _AboutCard(
+                  profile: profile,
+                  onEdit: () => _openEditProfile(profile),
+                ),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
                   onPressed: _loggingOut ? null : _logout,
@@ -119,9 +172,10 @@ class ProfileAvatar extends StatelessWidget {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.profile});
+  const _ProfileHeader({required this.profile, required this.onEdit});
 
   final Profile profile;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +188,33 @@ class _ProfileHeader extends StatelessWidget {
 
     return Column(
       children: [
-        ProfileAvatar(profile: profile),
+        GestureDetector(
+          onTap: onEdit,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ProfileAvatar(profile: profile),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         Text(
           profile.displayName,
@@ -151,7 +231,89 @@ class _ProfileHeader extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined, size: 17),
+          label: const Text('Edit profil'),
+        ),
       ],
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    required this.profile,
+    required this.switching,
+    required this.onChanged,
+  });
+
+  final Profile profile;
+  final bool switching;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<PinjeminColors>()!;
+    final selected = profile.isSeller ? 'seller' : 'renter';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Mode akun', style: theme.textTheme.titleMedium),
+                ),
+                Text(
+                  profile.modeLabel,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.warmText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              profile.isSeller
+                  ? 'Kamu sedang menawarkan atau menyewakan barang.'
+                  : 'Kamu sedang mencari atau meminjam barang.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.mutedText,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'renter',
+                  icon: Icon(Icons.shopping_bag_outlined, size: 18),
+                  label: Text('Minjem'),
+                ),
+                ButtonSegment(
+                  value: 'seller',
+                  icon: Icon(Icons.storefront_outlined, size: 18),
+                  label: Text('Minjemin'),
+                ),
+              ],
+              selected: {selected},
+              onSelectionChanged: switching
+                  ? null
+                  : (selection) => onChanged(selection.single),
+            ),
+            if (switching) ...[
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -313,9 +475,10 @@ class _ReputationStat extends StatelessWidget {
 }
 
 class _AboutCard extends StatelessWidget {
-  const _AboutCard({required this.profile});
+  const _AboutCard({required this.profile, required this.onEdit});
 
   final Profile profile;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -323,12 +486,23 @@ class _AboutCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tentang kamu', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Tentang kamu', style: theme.textTheme.titleMedium),
+                ),
+                TextButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             _InfoRow(
               icon: Icons.phone_outlined,
               label: 'WhatsApp',
