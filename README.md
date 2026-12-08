@@ -1,4 +1,4 @@
-﻿# Pinjemin Mobile
+# Pinjemin Mobile
 
 Pinjemin Mobile adalah aplikasi Flutter untuk meminjam dan menyewakan barang antarmahasiswa Universitas Indonesia. Barang yang hanya dibutuhkan sesekali, seperti kabel rol untuk acara atau koper untuk pulang, bisa dipinjam dari mahasiswa lain. Aplikasi ini melanjutkan proyek web Pinjemin dengan tema *Sustainable Living*.
 
@@ -123,4 +123,4 @@ Untuk demo, gunakan dua akun. Ajukan pesanan gratis dari APK, cari UUID pesanan 
 ## Tautan
 
 - [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
-- [Unduh APK melalui GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases). APK final tersedia setelah rilis dipublikasikan.
+- [Unduh APK Pinjemin 1.0.0](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases/download/v1.0.0/pinjemin-android.apk) atau lihat [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases).
