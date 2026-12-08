@@ -34,7 +34,14 @@ void main() {
         FakeCookieRequest(),
         baseUrl: 'https://pinjemin.test',
         client: MockClient(
-          (_) async => http.Response(jsonEncode(transactions), 200),
+          (request) async => http.Response(
+            jsonEncode(
+              request.url.path == '/api/pesanan/'
+                  ? transactions
+                  : transactions.single,
+            ),
+            200,
+          ),
         ),
       );
 

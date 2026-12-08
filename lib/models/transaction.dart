@@ -10,6 +10,16 @@ class RentalTransaction {
     this.total,
     this.pickupLocation,
     this.partnerName,
+    this.role,
+    this.stage,
+    this.days,
+    this.dailyRate,
+    this.paymentDeadline,
+    this.receivedAt,
+    this.cancellationReason,
+    this.refundStatus,
+    this.warning,
+    this.actions = const {},
   });
 
   factory RentalTransaction.fromJson(Map<String, dynamic> json) {
@@ -39,10 +49,20 @@ class RentalTransaction {
         _first(json, ['created_at', 'tanggal_pesan', 'ordered_at']),
       ),
       startDate: _dateTimeOrNull(
-        _first(json, ['start_date', 'tanggal_mulai', 'tanggal_pinjam']),
+        _first(json, [
+          'mulai',
+          'start_date',
+          'tanggal_mulai',
+          'tanggal_pinjam',
+        ]),
       ),
       endDate: _dateTimeOrNull(
-        _first(json, ['end_date', 'tanggal_selesai', 'tanggal_kembali']),
+        _first(json, [
+          'selesai',
+          'end_date',
+          'tanggal_selesai',
+          'tanggal_kembali',
+        ]),
       ),
       total: _numberOrNull(
         _first(json, ['total', 'total_price', 'total_harga', 'biaya_total']),
@@ -56,6 +76,19 @@ class RentalTransaction {
             _asMap(json['pickup'])?['label'],
       ),
       partnerName: partner == null ? null : '$partner',
+      role: _stringOrNull(json['role']),
+      stage: _stringOrNull(json['stage']),
+      days: _numberOrNull(json['durasi'])?.toInt(),
+      dailyRate: _numberOrNull(json['tarif_per_hari']),
+      paymentDeadline: _dateTimeOrNull(json['batas_bayar']),
+      receivedAt: _dateTimeOrNull(json['diterima_at']),
+      cancellationReason: _stringOrNull(json['alasan_pembatalan']),
+      refundStatus: _stringOrNull(json['refund_status']),
+      warning: _stringOrNull(json['warning']),
+      actions: switch (json['actions']) {
+        List<dynamic> values => values.whereType<String>().toSet(),
+        _ => const {},
+      },
     );
   }
 
@@ -69,18 +102,30 @@ class RentalTransaction {
   final num? total;
   final String? pickupLocation;
   final String? partnerName;
+  final String? role;
+  final String? stage;
+  final int? days;
+  final num? dailyRate;
+  final DateTime? paymentDeadline;
+  final DateTime? receivedAt;
+  final String? cancellationReason;
+  final String? refundStatus;
+  final String? warning;
+  final Set<String> actions;
 
   String get normalizedStatus => _normalize(status);
 
-  String get statusLabel => switch (normalizedStatus) {
-    'pending' || 'waiting' => 'Menunggu',
-    'approved' => 'Disetujui',
-    'active' => 'Berlangsung',
-    'completed' => 'Selesai',
-    'cancelled' => 'Dibatalkan',
-    'rejected' => 'Ditolak',
-    _ => status.isEmpty ? 'Menunggu' : status,
-  };
+  String get statusLabel =>
+      stage ??
+      switch (normalizedStatus) {
+        'pending' || 'waiting' => 'Menunggu',
+        'approved' => 'Disetujui',
+        'active' => 'Berlangsung',
+        'completed' => 'Selesai',
+        'cancelled' => 'Dibatalkan',
+        'rejected' => 'Ditolak',
+        _ => status.isEmpty ? 'Menunggu' : status,
+      };
 
   bool get isOngoing => const {
     'pending',
@@ -132,7 +177,11 @@ String _normalize(String value) {
     'requested' ||
     'menunggu_pembayaran' => 'pending',
     'waiting' || 'menunggu_persetujuan' => 'waiting',
-    'disetujui' || 'approved' || 'accepted' || 'confirmed' => 'approved',
+    'dikonfirmasi' ||
+    'disetujui' ||
+    'approved' ||
+    'accepted' ||
+    'confirmed' => 'approved',
     'berlangsung' || 'active' || 'ongoing' || 'dipinjam' => 'active',
     'selesai' || 'completed' || 'returned' => 'completed',
     'dibatalkan' || 'cancelled' || 'canceled' => 'cancelled',

@@ -376,10 +376,10 @@ void main() {
       await tapText(tester, rentNow);
       expect(find.text('Ajukan Peminjaman Barang'), findsOneWidget);
       await tapText(tester, 'Batal');
-      expect(find.text('Pilih jadwal (pratinjau)'), findsNothing);
+      expect(find.text('Checkout'), findsNothing);
       await tapText(tester, rentNow);
       await tapText(tester, 'Lanjutkan ke Jadwal');
-      expect(find.text('Pilih jadwal (pratinjau)'), findsOneWidget);
+      expect(find.text('Checkout'), findsOneWidget);
       expect(find.text('Barang 1'), findsOneWidget);
     },
   );
