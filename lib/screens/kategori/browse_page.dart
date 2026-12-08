@@ -3,6 +3,7 @@ import 'package:pinjemin_mobile/widgets/left_drawer.dart';
 import 'package:pinjemin_mobile/widgets/pinjemin_app_bar.dart';
 import 'package:pinjemin_mobile/services/category_api.dart';
 import 'package:pinjemin_mobile/models/category.dart';
+import 'kategori_barang_page.dart';
 
 /// Modul: Manajemen Kategori & Browse
 /// Penanggung jawab: Chelsea Stania Passikha (2506587876)
@@ -107,7 +108,14 @@ class _BrowsePageState extends State<BrowsePage> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
-                    print('Selected: ${category.name}');
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => KategoriBarangPage(
+                          category: category,
+                        ),
+                      ),
+                    );
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
