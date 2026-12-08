@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../main.dart';
 import '../services/session_provider.dart';
 
 import 'catalog_api.dart';
@@ -174,24 +175,52 @@ class CatalogSectionState extends State<CatalogSection>
     final localNext = _offset + _batchSize < count;
     final hasNext = localNext || (next != null && next > _number);
     final hasBack = _offset > 0 || (back != null && back < _number);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final brand = theme.extension<PinjeminColors>() ?? PinjeminColors.light;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text(
-                'Katalog barang',
-                style: Theme.of(context).textTheme.headlineSmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Katalog barang',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (page != null)
+                    Text(
+                      '$count barang tersedia',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: brand.mutedText,
+                      ),
+                    ),
+                ],
               ),
             ),
-            IconButton(
-              tooltip: 'Muat ulang katalog',
-              onPressed: _loading ? null : refresh,
-              icon: const Icon(Icons.refresh),
+            Container(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: IconButton(
+                tooltip: 'Muat ulang katalog',
+                onPressed: _loading ? null : refresh,
+                icon: const Icon(Icons.refresh, size: 20),
+                visualDensity: VisualDensity.compact,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
         TextField(
           key: const ValueKey('catalog-search'),
           controller: _search,
@@ -202,7 +231,17 @@ class CatalogSectionState extends State<CatalogSection>
           },
           decoration: InputDecoration(
             labelText: 'Cari barang',
+            hintText: 'Kamera, kalkulator, tripod…',
             errorText: _searchError,
+            filled: true,
+            fillColor: colors.surface,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: colors.outlineVariant),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             suffixIcon: IconButton(
               tooltip: 'Cari di katalog',
               onPressed: _submitSearch,
@@ -210,15 +249,28 @@ class CatalogSectionState extends State<CatalogSection>
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
-          runSpacing: 4,
+          runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             OutlinedButton.icon(
               onPressed: _openFilters,
-              icon: const Icon(Icons.tune),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: _filter.isActive
+                    ? brand.softYellow.withValues(alpha: 0.45)
+                    : colors.surface,
+                side: BorderSide(
+                  color: _filter.isActive
+                      ? colors.onSurface
+                      : colors.outlineVariant,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.tune, size: 18),
               label: const Text('Filter & urutan'),
             ),
             if (_filter.isActive)
@@ -228,135 +280,325 @@ class CatalogSectionState extends State<CatalogSection>
               ),
           ],
         ),
-        if (_loading) const LinearProgressIndicator(),
+        if (_loading) ...[
+          const SizedBox(height: 10),
+          const LinearProgressIndicator(),
+        ],
         if (_error != null) ...[
-          Text(_error!),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _load(_retryPage, fromEnd: _retryFromEnd),
-              child: const Text('Coba lagi'),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_error!),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => _load(_retryPage, fromEnd: _retryFromEnd),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
             ),
           ),
         ],
         if (page != null) ...[
+          const SizedBox(height: 12),
           if (count == 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: colors.outlineVariant),
+              ),
               child: Text(
                 _filter.isActive
                     ? 'Tidak ada barang yang cocok dengan filter.'
                     : 'Belum ada barang di katalog.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: brand.mutedText,
+                ),
               ),
             ),
           for (final item in page.results.skip(_offset).take(_batchSize))
-            Card(
+            _CatalogItemCard(
               key: ValueKey(item.id),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              item: item,
+              api: _api,
+              signedIn: signedIn,
+              brand: brand,
+              onTap: () => _openDetail(item),
+              onLoginPrompt: () => _openDetail(item, promptLogin: true),
+            ),
+          if (hasBack || hasNext)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  InkWell(
-                    onTap: () => _openDetail(item),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          CatalogPhoto(api: _api, uri: item.foto, large: false),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.nama,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  '${item.kategoriNama} · ${item.jenisLabel} · ${item.ketersediaan.label}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (item.ringkasan.isNotEmpty)
-                                  Text(
-                                    item.ringkasan,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.location_on_outlined,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(child: Text(item.areaLabel)),
-                                  ],
-                                ),
-                                Text(
-                                  item.tarifLabel,
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (!signedIn &&
-                      item.ketersediaan == CatalogAvailability.tersedia)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                        child: OutlinedButton(
-                          onPressed: () => _openDetail(item, promptLogin: true),
-                          child: Text(item.loginLabel),
+                  if (hasBack)
+                    OutlinedButton.icon(
+                      onPressed: _loading
+                          ? null
+                          : () {
+                              if (_offset > 0) {
+                                setState(() => _offset -= _batchSize);
+                              } else {
+                                _load(back!, fromEnd: true);
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colors.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
+                      ),
+                      icon: const Icon(Icons.chevron_left, size: 18),
+                      label: const Text('Sebelumnya'),
+                    ),
+                  if (hasNext)
+                    OutlinedButton(
+                      onPressed: _loading
+                          ? null
+                          : () {
+                              if (localNext) {
+                                setState(() => _offset += _batchSize);
+                              } else {
+                                _load(next!);
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colors.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Selanjutnya'),
+                          SizedBox(width: 4),
+                          Icon(Icons.chevron_right, size: 18),
+                        ],
                       ),
                     ),
                 ],
               ),
             ),
-          if (hasBack || hasNext)
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                if (hasBack)
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () {
-                            if (_offset > 0) {
-                              setState(() => _offset -= _batchSize);
-                            } else {
-                              _load(back!, fromEnd: true);
-                            }
-                          },
-                    child: const Text('Sebelumnya'),
-                  ),
-                if (hasNext)
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () {
-                            if (localNext) {
-                              setState(() => _offset += _batchSize);
-                            } else {
-                              _load(next!);
-                            }
-                          },
-                    child: const Text('Selanjutnya'),
-                  ),
-              ],
-            ),
         ],
       ],
+    );
+  }
+}
+
+class _CatalogItemCard extends StatelessWidget {
+  const _CatalogItemCard({
+    super.key,
+    required this.item,
+    required this.api,
+    required this.signedIn,
+    required this.brand,
+    required this.onTap,
+    required this.onLoginPrompt,
+  });
+
+  final CatalogItem item;
+  final CatalogApi api;
+  final bool signedIn;
+  final PinjeminColors brand;
+  final VoidCallback onTap;
+  final VoidCallback onLoginPrompt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final available = item.ketersediaan == CatalogAvailability.tersedia;
+    final statusBg = available ? colors.tertiaryContainer : brand.fieldFill;
+    final statusFg = available ? brand.positive : brand.mutedText;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: CatalogPhoto(api: api, uri: item.foto, large: false),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: brand.fieldFill,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                item.kategoriNama,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: brand.warmText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusBg,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                item.ketersediaan.label,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: statusFg,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          item.nama,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (item.ringkasan.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            item.ringkasan,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: brand.mutedText,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 15,
+                              color: brand.mutedText,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                item.areaLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: brand.mutedText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                item.tarifLabel,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              Text(
+                                item.jenisLabel,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: brand.mutedText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (!signedIn && available)
+            Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: colors.outlineVariant)),
+                color: brand.panelFill.withValues(alpha: 0.35),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: OutlinedButton(
+                  onPressed: onLoginPrompt,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: colors.surface,
+                    side: BorderSide(color: colors.outlineVariant),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(item.loginLabel),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

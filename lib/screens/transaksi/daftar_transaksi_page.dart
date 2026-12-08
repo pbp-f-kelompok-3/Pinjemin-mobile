@@ -10,6 +10,7 @@ import 'transaction_detail_page.dart';
 import '../../main.dart';
 import '../../models/transaction.dart';
 import '../../services/auth_service.dart';
+import '../../services/session_provider.dart';
 import '../../services/transaction_api.dart';
 import '../../widgets/left_drawer.dart';
 import '../../widgets/pinjemin_app_bar.dart';
@@ -17,10 +18,11 @@ import '../../widgets/pinjemin_app_bar.dart';
 enum _HistoryFilter { all, ongoing, completed, cancelled }
 
 class DaftarTransaksiPage extends StatefulWidget {
-  const DaftarTransaksiPage({super.key, this.api});
+  const DaftarTransaksiPage({super.key, this.api, this.initialIncoming});
 
   /// Optional API injection keeps the page easy to test and preview.
   final TransactionApi? api;
+  final bool? initialIncoming;
 
   @override
   State<DaftarTransaksiPage> createState() => _DaftarTransaksiPageState();
@@ -38,6 +40,13 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
     super.initState();
     _ownsApi = widget.api == null;
     _api = widget.api ?? TransactionApi(context.read<CookieRequest>());
+    var sellerMode = false;
+    try {
+      sellerMode = context.read<SessionProvider>().isSeller;
+    } catch (_) {
+      // Tests without SessionProvider default to renter history.
+    }
+    _incoming = widget.initialIncoming ?? sellerMode;
     _history = privateRequest(context, _api.history);
   }
 
@@ -107,7 +116,9 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Pantau status peminjamanmu dan transaksi barang yang kamu pinjamkan.',
+                  _incoming
+                      ? 'Pantau pesanan masuk untuk barang yang kamu sewakan.'
+                      : 'Pantau status pengajuan dan penyewaan barangmu.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),

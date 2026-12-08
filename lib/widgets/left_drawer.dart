@@ -42,9 +42,51 @@ class LeftDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final profile = context.watch<SessionProvider>().profile;
+    final session = context.watch<SessionProvider>();
+    final profile = session.profile;
+    final isSeller = session.isSeller;
     final theme = Theme.of(context);
     final colors = theme.extension<PinjeminColors>()!;
+
+    final browseTile = ListTile(
+      selected: current == 'Jelajahi Barang',
+      leading: const Icon(Icons.search),
+      title: const Text('Jelajahi Barang'),
+      onTap: () => _openFromHome(context, const BrowsePage()),
+    );
+    final myItemsTile = ListTile(
+      selected: current == 'Barang Saya',
+      leading: const Icon(Icons.inventory_2_outlined),
+      title: const Text('Barang Saya'),
+      onTap: () => _openPrivate(context, const DaftarBarangPage()),
+    );
+    final addItemTile = ListTile(
+      leading: const Icon(Icons.add_circle_outline),
+      title: const Text('Tambah Barang'),
+      onTap: () {
+        if (onTambahBarang case final callback?) {
+          Scaffold.of(context).closeDrawer();
+          requireSession(context, callback);
+        } else {
+          _openPrivate(context, const TambahBarangPage());
+        }
+      },
+    );
+    final transactionTile = ListTile(
+      selected: current == 'Transaksi',
+      leading: const Icon(Icons.receipt_long_outlined),
+      title: const Text('Transaksi'),
+      subtitle: profile == null
+          ? null
+          : Text(isSeller ? 'Pesanan masuk' : 'Pesanan saya'),
+      onTap: () => _openPrivate(context, const DaftarTransaksiPage()),
+    );
+    final locationsTile = ListTile(
+      selected: current == 'Lokasi Saya',
+      leading: const Icon(Icons.location_on_outlined),
+      title: const Text('Lokasi Saya'),
+      onTap: () => _openPrivate(context, const SavedLocationsPage()),
+    );
 
     return Drawer(
       child: SafeArea(
@@ -62,15 +104,18 @@ class LeftDrawer extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: theme.colorScheme.onPrimary,
-                      child: Text(
-                        (profile?.displayName ?? 'T')[0].toUpperCase(),
-                        style: theme.textTheme.titleMedium,
+                    if (profile != null)
+                      ProfileAvatar(profile: profile, radius: 24)
+                    else
+                      CircleAvatar(
+                        radius: 24,
+                        backgroundColor: theme.colorScheme.primary,
+                        foregroundColor: theme.colorScheme.onPrimary,
+                        child: Text(
+                          'T',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
-                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -87,6 +132,30 @@ class LeftDrawer extends StatelessWidget {
                                 color: colors.mutedText,
                               ),
                             ),
+                          if (profile != null) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSeller
+                                    ? theme.colorScheme.secondary
+                                    : theme.colorScheme.primary,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                isSeller ? 'Mode Minjemin' : 'Mode Minjem',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: isSeller
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -100,13 +169,8 @@ class LeftDrawer extends StatelessWidget {
                 title: const Text('Beranda'),
                 onTap: () => _backToHome(context),
               ),
-              ListTile(
-                selected: current == 'Jelajahi Barang',
-                leading: const Icon(Icons.search),
-                title: const Text('Jelajahi Barang'),
-                onTap: () => _openFromHome(context, const BrowsePage()),
-              ),
-              if (profile == null)
+              if (profile == null) ...[
+                browseTile,
                 ListTile(
                   leading: const Icon(Icons.login),
                   title: const Text('Masuk'),
@@ -115,39 +179,26 @@ class LeftDrawer extends StatelessWidget {
                     openLogin(context);
                   },
                 ),
-              if (profile != null) ...[
+              ] else if (isSeller) ...[
+                myItemsTile,
+                addItemTile,
+                transactionTile,
+                locationsTile,
+                const Divider(),
+                browseTile,
                 ListTile(
-                  selected: current == 'Barang Saya',
-                  leading: const Icon(Icons.inventory_2_outlined),
-                  title: const Text('Barang Saya'),
-                  onTap: () => _openPrivate(context, const DaftarBarangPage()),
+                  selected: current == 'Profil',
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Profil'),
+                  onTap: () => _openPrivate(context, const ProfileScreen()),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.add_circle_outline),
-                  title: const Text('Tambah Barang'),
-                  onTap: () {
-                    if (onTambahBarang case final callback?) {
-                      Scaffold.of(context).closeDrawer();
-                      requireSession(context, callback);
-                    } else {
-                      _openPrivate(context, const TambahBarangPage());
-                    }
-                  },
-                ),
-                ListTile(
-                  selected: current == 'Transaksi',
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: const Text('Transaksi'),
-                  onTap: () =>
-                      _openPrivate(context, const DaftarTransaksiPage()),
-                ),
-                ListTile(
-                  selected: current == 'Lokasi Saya',
-                  leading: const Icon(Icons.location_on_outlined),
-                  title: const Text('Lokasi Saya'),
-                  onTap: () =>
-                      _openPrivate(context, const SavedLocationsPage()),
-                ),
+              ] else ...[
+                browseTile,
+                transactionTile,
+                const Divider(),
+                myItemsTile,
+                addItemTile,
+                locationsTile,
                 const Divider(),
                 ListTile(
                   selected: current == 'Profil',
