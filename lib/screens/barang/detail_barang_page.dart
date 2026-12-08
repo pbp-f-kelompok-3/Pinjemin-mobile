@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../services/private_request.dart';
+
 import '../../models/barang.dart';
 import '../../services/barang_api.dart';
 import 'barang_widgets.dart';
@@ -29,12 +31,18 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   @override
   void initState() {
     super.initState();
-    _detail = widget.api.detail(widget.barang.id);
+    _detail = privateRequest(
+      context,
+      () => widget.api.detail(widget.barang.id),
+    );
   }
 
   void _retry() => setState(() {
     _error = null;
-    _detail = widget.api.detail(widget.barang.id);
+    _detail = privateRequest(
+      context,
+      () => widget.api.detail(widget.barang.id),
+    );
   });
 
   Future<void> _edit(Barang item) async {
@@ -76,7 +84,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       _error = null;
     });
     try {
-      await widget.api.delete(item.id);
+      await privateRequest(context, () => widget.api.delete(item.id));
       if (!mounted) return;
       widget.onChanged();
       Navigator.pop(context);
@@ -107,7 +115,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               return BarangLoadError(error: snapshot.error, onRetry: _retry);
             }
             final error = _error;
-            final allowActions = !_deleting && error?.sessionExpired != true;
+            final allowActions = !_deleting;
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -127,12 +135,7 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                     error.message,
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
-                  if (error.sessionExpired)
-                    TextButton(
-                      onPressed: () => loginUlangBarang(context),
-                      child: const Text('Masuk lagi'),
-                    )
-                  else if (error.statusCode == 409 || error.statusCode == 404)
+                  if (error.statusCode == 409 || error.statusCode == 404)
                     TextButton(
                       onPressed: _retry,
                       child: const Text('Muat ulang detail'),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/private_request.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -29,7 +30,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
   void initState() {
     super.initState();
     _api = widget.api ?? LocationApi(context.read<CookieRequest>());
-    _locations = _api.savedLocations();
+    _locations = privateRequest(context, _api.savedLocations);
   }
 
   @override
@@ -38,7 +39,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _locations = _api.savedLocations());
+  void _reload() => setState(() => _locations = privateRequest(context, _api.savedLocations));
 
   Future<void> _openForm([PickupLocation? location]) async {
     final saved = await Navigator.of(context).push<PickupLocation>(
@@ -73,7 +74,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
     if (!mounted || confirmed != true) return;
     setState(() => _deleting = true);
     try {
-      await _api.delete(location.id);
+      await privateRequest(context, () => _api.delete(location.id));
       if (mounted) _reload();
     } on ApiException catch (error) {
       if (!mounted) return;

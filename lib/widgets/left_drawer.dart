@@ -7,6 +7,7 @@ import '../screens/barang/tambah_barang_page.dart';
 import '../screens/help_center_screen.dart';
 import '../screens/kategori/browse_page.dart';
 import '../screens/lokasi/saved_locations_page.dart';
+import '../screens/login_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/transaksi/daftar_transaksi_page.dart';
 import '../services/session_provider.dart';
@@ -30,6 +31,13 @@ class LeftDrawer extends StatelessWidget {
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
     return navigator;
+  }
+
+  static void _openPrivate(BuildContext context, Widget page) {
+    if (!context.read<SessionProvider>().isLoggedIn) {
+      Scaffold.of(context).closeDrawer();
+    }
+    requireSession(context, () => _openFromHome(context, page));
   }
 
   @override
@@ -59,7 +67,7 @@ class LeftDrawer extends StatelessWidget {
                       backgroundColor: theme.colorScheme.primary,
                       foregroundColor: theme.colorScheme.onPrimary,
                       child: Text(
-                        (profile?.displayName ?? 'P')[0].toUpperCase(),
+                        (profile?.displayName ?? 'T')[0].toUpperCase(),
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
@@ -69,7 +77,7 @@ class LeftDrawer extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            profile?.displayName ?? 'Pinjemin',
+                            profile?.displayName ?? 'Tamu',
                             style: theme.textTheme.titleMedium,
                           ),
                           if (profile != null && profile.npm.isNotEmpty)
@@ -98,44 +106,56 @@ class LeftDrawer extends StatelessWidget {
                 title: const Text('Jelajahi Barang'),
                 onTap: () => _openFromHome(context, const BrowsePage()),
               ),
-              ListTile(
-                selected: current == 'Barang Saya',
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: const Text('Barang Saya'),
-                onTap: () => _openFromHome(context, DaftarBarangPage()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.add_circle_outline),
-                title: const Text('Tambah Barang'),
-                onTap: () {
-                  if (onTambahBarang case final callback?) {
+              if (profile == null)
+                ListTile(
+                  leading: const Icon(Icons.login),
+                  title: const Text('Masuk'),
+                  onTap: () {
                     Scaffold.of(context).closeDrawer();
-                    callback();
-                  } else {
-                    _openFromHome(context, const TambahBarangPage());
-                  }
-                },
-              ),
-              ListTile(
-                selected: current == 'Transaksi',
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: const Text('Transaksi'),
-                onTap: () =>
-                    _openFromHome(context, const DaftarTransaksiPage()),
-              ),
-              ListTile(
-                selected: current == 'Lokasi Saya',
-                leading: const Icon(Icons.location_on_outlined),
-                title: const Text('Lokasi Saya'),
-                onTap: () => _openFromHome(context, const SavedLocationsPage()),
-              ),
-              const Divider(),
-              ListTile(
-                selected: current == 'Profil',
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Profil'),
-                onTap: () => _openFromHome(context, const ProfileScreen()),
-              ),
+                    openLogin(context);
+                  },
+                ),
+              if (profile != null) ...[
+                ListTile(
+                  selected: current == 'Barang Saya',
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: const Text('Barang Saya'),
+                  onTap: () => _openPrivate(context, const DaftarBarangPage()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.add_circle_outline),
+                  title: const Text('Tambah Barang'),
+                  onTap: () {
+                    if (onTambahBarang case final callback?) {
+                      Scaffold.of(context).closeDrawer();
+                      requireSession(context, callback);
+                    } else {
+                      _openPrivate(context, const TambahBarangPage());
+                    }
+                  },
+                ),
+                ListTile(
+                  selected: current == 'Transaksi',
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: const Text('Transaksi'),
+                  onTap: () =>
+                      _openPrivate(context, const DaftarTransaksiPage()),
+                ),
+                ListTile(
+                  selected: current == 'Lokasi Saya',
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: const Text('Lokasi Saya'),
+                  onTap: () =>
+                      _openPrivate(context, const SavedLocationsPage()),
+                ),
+                const Divider(),
+                ListTile(
+                  selected: current == 'Profil',
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Profil'),
+                  onTap: () => _openPrivate(context, const ProfileScreen()),
+                ),
+              ],
               ListTile(
                 selected: current == 'Bantuan',
                 leading: const Icon(Icons.help_outline),

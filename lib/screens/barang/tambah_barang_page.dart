@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../../services/private_request.dart';
+
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -12,7 +15,6 @@ import '../../services/barang_api.dart';
 import '../../services/location_api.dart';
 import '../lokasi/location_map.dart';
 import '../lokasi/pickup_location_form.dart';
-import 'barang_widgets.dart';
 
 class TambahBarangPage extends StatefulWidget {
   const TambahBarangPage({
@@ -36,8 +38,6 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
   static const _keepLocation = 0;
   static const _maxPhotoBytes = 5 * 1024 * 1024;
   static const _photoExtensions = ['jpg', 'jpeg', 'png', 'webp'];
-  static const _sessionMessage =
-      'Sesi Anda telah berakhir. Silakan masuk kembali sebelum menyimpan.';
 
   final _form = GlobalKey<FormState>();
   late final BarangApi _barangApi;
@@ -62,19 +62,16 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
   String? _photoError;
   String? _saveError;
   Map<String, String> _fieldErrors = {};
-  bool _sessionExpired = false;
   bool _saving = false;
   bool _pickingPhoto = false;
   bool _openingLocation = false;
-  bool _relogging = false;
   bool _hasDraft = false;
   bool _confirmingExit = false;
 
   bool get _editing => widget.barang != null;
-  bool get _busy => _saving || _pickingPhoto || _openingLocation || _relogging;
+  bool get _busy => _saving || _pickingPhoto || _openingLocation;
   bool get _canSave =>
       !_busy &&
-      !_sessionExpired &&
       !_loadingCategories &&
       _categoriesError == null &&
       _categories?.isNotEmpty == true &&
@@ -124,7 +121,7 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
       _categoriesError = null;
     });
     try {
-      final categories = await _barangApi.categories();
+      final categories = await privateRequest(context, _barangApi.categories);
       if (!mounted) return;
       setState(() {
         _categories = categories;
@@ -135,13 +132,9 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        if (error is BarangApiException && error.sessionExpired) {
-          _sessionExpired = true;
-        } else {
-          _categoriesError = error is ApiException
-              ? error.message
-              : 'Kategori belum dapat dimuat.';
-        }
+        _categoriesError = error is ApiException
+            ? error.message
+            : 'Kategori belum dapat dimuat.';
       });
     } finally {
       if (mounted) setState(() => _loadingCategories = false);
@@ -155,7 +148,10 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
       _locationsError = null;
     });
     try {
-      final locations = await _locationApi.savedLocations();
+      final locations = await privateRequest(
+        context,
+        _locationApi.savedLocations,
+      );
       if (!mounted) return;
       setState(() {
         _locations = locations;
@@ -177,7 +173,7 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
   }
 
   Future<void> _addLocation() async {
-    if (_busy || _loadingLocations || _sessionExpired) return;
+    if (_busy || _loadingLocations) return;
     setState(() => _openingLocation = true);
     try {
       final saved = await Navigator.of(context).push<PickupLocation>(
@@ -304,11 +300,8 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
       }
     }
     setState(() {
-      _sessionExpired = error.sessionExpired;
       _fieldErrors = fieldErrors;
-      _saveError = error.sessionExpired
-          ? null
-          : [error.message, ...otherErrors].join('\n');
+      _saveError = [error.message, ...otherErrors].join('\n');
     });
   }
 
@@ -330,20 +323,23 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
       _photoError = null;
     });
     try {
-      final saved = await _barangApi.save(
-        id: widget.barang?.id,
-        nama: _nama.text.trim(),
-        deskripsi: _deskripsi.text.trim(),
-        kategori: _kategori!,
-        jenis: _jenis,
-        tarifPerHari: _jenis == 'sewa'
-            ? int.parse(_tarif.text.trim(), radix: 10)
-            : 0,
-        status: _editing ? _status : null,
-        pickupLocation: _pickupLocation == _keepLocation
-            ? null
-            : _pickupLocation,
-        foto: photo,
+      final saved = await privateRequest(
+        context,
+        () => _barangApi.save(
+          id: widget.barang?.id,
+          nama: _nama.text.trim(),
+          deskripsi: _deskripsi.text.trim(),
+          kategori: _kategori!,
+          jenis: _jenis,
+          tarifPerHari: _jenis == 'sewa'
+              ? int.parse(_tarif.text.trim(), radix: 10)
+              : 0,
+          status: _editing ? _status : null,
+          pickupLocation: _pickupLocation == _keepLocation
+              ? null
+              : _pickupLocation,
+          foto: photo,
+        ),
       );
       if (mounted) Navigator.of(context).pop<Barang>(saved);
     } on BarangApiException catch (error) {
@@ -386,23 +382,6 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
       if (!mounted || discard != true) return;
     }
     Navigator.of(context).pop<Barang>();
-  }
-
-  Future<void> _logInAgain() async {
-    if (_busy) return;
-    setState(() {
-      _relogging = true;
-      _saveError = null;
-    });
-    try {
-      await loginUlangBarang(context);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _saveError = 'Gagal membuka halaman masuk. Coba lagi.');
-      }
-    } finally {
-      if (mounted) setState(() => _relogging = false);
-    }
   }
 
   InputDecoration _decoration(String label, String field) => InputDecoration(
@@ -578,9 +557,7 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
           ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _busy || _loadingLocations || _sessionExpired
-              ? null
-              : _addLocation,
+          onPressed: _busy || _loadingLocations ? null : _addLocation,
           icon: const Icon(Icons.add_location_alt_outlined),
           label: const Text('Tambah lokasi baru'),
         ),
@@ -783,13 +760,6 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
                     const SizedBox(height: 20),
                     _photoFields(),
                     const SizedBox(height: 20),
-                    if (_sessionExpired) ...[
-                      _errorText(_sessionMessage),
-                      TextButton(
-                        onPressed: _busy ? null : _logInAgain,
-                        child: const Text('Masuk lagi'),
-                      ),
-                    ],
                     if (_saveError case final error?) _errorText(error),
                     if (_saving) const LinearProgressIndicator(),
                     const SizedBox(height: 8),

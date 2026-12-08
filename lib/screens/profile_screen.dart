@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../models/profile.dart';
 import '../services/auth_service.dart';
+import '../services/private_request.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
 
-/// The logged-in user's own profile, read from [SessionProvider].
+/// The logged-in user's own profile, read from [SessionProvider] and
+/// refreshed from the server each time the screen opens.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -20,6 +22,26 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggingOut = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  /// Picks up reviews that arrived since login. The cached profile stays on
+  /// screen if this fails; an expired session is handled by [privateRequest].
+  Future<void> _refresh() async {
+    final session = context.read<SessionProvider>();
+    if (!session.isLoggedIn) return;
+    final auth = AuthService(context.read<CookieRequest>());
+    try {
+      final profile = await privateRequest(context, auth.fetchProfile);
+      if (mounted) session.setProfile(profile);
+    } catch (_) {
+      // Keep the cached profile
+    }
+  }
+
   Future<void> _logout() async {
     setState(() => _loggingOut = true);
     final session = context.read<SessionProvider>();
@@ -27,7 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await AuthService(context.read<CookieRequest>()).logout();
       session.clear();
-      if (mounted) navigator.popUntil((route) => route.isFirst);
+      if (navigator.mounted) navigator.popUntil((route) => route.isFirst);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -56,6 +78,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _ProfileHeader(profile: profile),
                 const SizedBox(height: 24),
                 _CompletenessCard(completeness: profile.completeness),
+                const SizedBox(height: 16),
+                _ReputationCard(reputation: profile.reputation),
                 const SizedBox(height: 16),
                 _AboutCard(profile: profile),
                 const SizedBox(height: 24),
@@ -196,6 +220,91 @@ class _CompletenessCard extends StatelessWidget {
                   ],
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReputationCard extends StatelessWidget {
+  const _ReputationCard({required this.reputation});
+
+  final Reputation reputation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<PinjeminColors>()!;
+    final rating = reputation.rating;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Reputasi', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            if (reputation.hasActivity)
+              Row(
+                children: [
+                  _ReputationStat(
+                    value: rating == null ? '-' : rating.toStringAsFixed(1),
+                    label: 'Rating',
+                    icon: Icons.star_outline_rounded,
+                  ),
+                  _ReputationStat(
+                    value: '${reputation.reviewCount}',
+                    label: 'Ulasan',
+                  ),
+                  _ReputationStat(
+                    value: '${reputation.doneCount}',
+                    label: 'Transaksi selesai',
+                  ),
+                ],
+              )
+            else
+              Text(
+                'Belum ada ulasan. Reputasi muncul setelah transaksi pertama.',
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: colors.mutedText,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReputationStat extends StatelessWidget {
+  const _ReputationStat({required this.value, required this.label, this.icon});
+
+  final String value;
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Expanded(
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 20, color: theme.colorScheme.onSurface),
+                  const SizedBox(width: 4),
+                ],
+                Text(value, style: theme.textTheme.titleLarge),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: theme.textTheme.bodySmall),
           ],
         ),
       ),

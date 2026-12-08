@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../../services/private_request.dart';
+
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
+
+import 'transaction_detail_page.dart';
 
 import '../../main.dart';
 import '../../models/transaction.dart';
@@ -26,13 +31,14 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
   late final bool _ownsApi;
   late Future<List<RentalTransaction>> _history;
   _HistoryFilter _filter = _HistoryFilter.all;
+  bool _incoming = false;
 
   @override
   void initState() {
     super.initState();
     _ownsApi = widget.api == null;
     _api = widget.api ?? TransactionApi(context.read<CookieRequest>());
-    _history = _api.history();
+    _history = privateRequest(context, _api.history);
   }
 
   @override
@@ -41,7 +47,8 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _history = _api.history());
+  void _reload() =>
+      setState(() => _history = privateRequest(context, _api.history));
 
   List<RentalTransaction> _filtered(List<RentalTransaction> transactions) =>
       transactions.where((transaction) {
@@ -74,11 +81,15 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
             );
           }
 
-          final transactions = snapshot.data ?? const <RentalTransaction>[];
+          final transactions = (snapshot.data ?? const <RentalTransaction>[])
+              .where(
+                (transaction) => (transaction.role == 'owner') == _incoming,
+              )
+              .toList();
           final visible = _filtered(transactions);
           return RefreshIndicator(
             onRefresh: () async {
-              final future = _api.history();
+              final future = privateRequest(context, _api.history);
               setState(() => _history = future);
               try {
                 await future;
@@ -100,6 +111,18 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Pesanan Saya')),
+                    ButtonSegment(value: true, label: Text('Pesanan Masuk')),
+                  ],
+                  selected: {_incoming},
+                  onSelectionChanged: (selection) => setState(() {
+                    _incoming = selection.single;
+                    _filter = _HistoryFilter.all;
+                  }),
+                ),
+                const SizedBox(height: 12),
                 _FilterBar(
                   selected: _filter,
                   onChanged: (filter) => setState(() => _filter = filter),
@@ -131,13 +154,13 @@ class _DaftarTransaksiPageState extends State<DaftarTransaksiPage> {
     );
   }
 
-  void _showDetails(RentalTransaction transaction) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => _TransactionDetails(transaction: transaction),
+  Future<void> _showDetails(RentalTransaction transaction) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TransactionDetailPage(initial: transaction, api: _api),
+      ),
     );
+    if (mounted) _reload();
   }
 }
 
@@ -386,87 +409,6 @@ class _EmptyFilter extends StatelessWidget {
       child: Text('Tidak ada $label.', textAlign: TextAlign.center),
     );
   }
-}
-
-class _TransactionDetails extends StatelessWidget {
-  const _TransactionDetails({required this.transaction});
-
-  final RentalTransaction transaction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Detail transaksi', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              'Pesanan #${transaction.id}',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 18),
-            _DetailRow(label: 'Barang', value: transaction.itemName),
-            _DetailRow(label: 'Status', value: transaction.statusLabel),
-            if (transaction.paymentStatus != null)
-              _DetailRow(
-                label: 'Pembayaran',
-                value: _paymentLabel(transaction.paymentStatus!),
-              ),
-            if (transaction.partnerName != null)
-              _DetailRow(label: 'Dengan', value: transaction.partnerName!),
-            if (transaction.startDate != null || transaction.endDate != null)
-              _DetailRow(
-                label: 'Jadwal',
-                value: _dateRange(transaction.startDate, transaction.endDate)!,
-              ),
-            if (transaction.pickupLocation != null)
-              _DetailRow(
-                label: 'Titik jemput',
-                value: transaction.pickupLocation!,
-              ),
-            _DetailRow(
-              label: 'Tanggal pesanan',
-              value: _formatDate(transaction.createdAt) ?? '—',
-            ),
-            if (transaction.total != null)
-              _DetailRow(
-                label: 'Total biaya',
-                value: _formatRupiah(transaction.total!),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 124,
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ),
-        Expanded(
-          child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
-        ),
-      ],
-    ),
-  );
 }
 
 Color _statusColor(String status, PinjeminColors colors) => switch (status) {

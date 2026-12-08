@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -14,8 +15,34 @@ class ApiException implements Exception {
 
   final String message;
 
+  bool get sessionExpired => false;
+
   @override
   String toString() => message;
+}
+
+class SessionExpiredException extends ApiException {
+  const SessionExpiredException()
+    : super('Sesi kamu berakhir. Silakan masuk kembali.');
+
+  static bool matches(http.Response response) {
+    if (response.statusCode == 401) return true;
+    if (response.statusCode != 403) return false;
+    try {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is! Map) return false;
+      final detail = data['detail']?.toString().trim().toLowerCase();
+      if (detail?.contains('csrf') == true) return false;
+      return data['code'] == 'not_authenticated' ||
+          detail == 'authentication credentials were not provided.' ||
+          detail == 'authentication credentials were not provided';
+    } on FormatException {
+      return false;
+    }
+  }
+
+  @override
+  bool get sessionExpired => true;
 }
 
 const String kNetworkErrorMessage =
@@ -91,10 +118,9 @@ class AuthService {
     syncCsrfHeaders();
     final data = _requireSuccess(
       await _call(
-        () => request.login(
-          '$baseUrl/akun/api/sso/exchange/',
-          {'ticket': ticket},
-        ),
+        () => request.login('$baseUrl/akun/api/sso/exchange/', {
+          'ticket': ticket,
+        }),
       ),
     );
     // Django rotates the CSRF token on login, so copy the new one
@@ -104,16 +130,25 @@ class AuthService {
 
   /// Checks the session stored on the device. Returns null when there is none
   /// or the server says it has expired.
-  Future<Profile?> restoreSession() async {
+  Future<Profile?> restoreSession({bool Function()? isCurrent}) async {
     await request.init();
-    if (!request.loggedIn) return null;
+    if (!request.loggedIn || isCurrent?.call() == false) return null;
 
     final data = await _call(() => request.get('$baseUrl/akun/api/me/'));
+    if (isCurrent?.call() == false) return null;
     if (data['status'] != true) {
       await clearLocalSession();
       return null;
     }
     syncCsrfHeaders();
+    return Profile.fromJson(data['profile']);
+  }
+
+  /// Reads the profile again, for example to pick up new reviews.
+  Future<Profile> fetchProfile() async {
+    final data = await _call(() => request.get('$baseUrl/akun/api/me/'));
+    // The endpoint only answers false when the session is gone
+    if (data['status'] != true) throw const SessionExpiredException();
     return Profile.fromJson(data['profile']);
   }
 
@@ -133,8 +168,12 @@ class AuthService {
         final cookie = request.headers['cookie'];
         if (cookie != null) outgoing.headers['Cookie'] = cookie;
       }
-      final response = await httpClient.send(outgoing).timeout(const Duration(seconds: 12));
-      if (response.statusCode != 302 && response.statusCode != 303 && response.statusCode != 200) {
+      final response = await httpClient
+          .send(outgoing)
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 302 &&
+          response.statusCode != 303 &&
+          response.statusCode != 200) {
         throw const ApiException('Gagal keluar. Coba lagi.');
       }
       await clearLocalSession();
