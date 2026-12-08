@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../services/private_request.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
@@ -23,6 +25,10 @@ class SavedLocationsPage extends StatefulWidget {
 class _SavedLocationsPageState extends State<SavedLocationsPage> {
   late Future<List<PickupLocation>> _locations;
   late final LocationApi _api;
+  final TextEditingController _search = TextEditingController();
+  Timer? _searchDebounce;
+  String _query = '';
+  List<PickupLocation>? _items;
   bool _deleting = false;
   int? _selectedId;
 
@@ -30,16 +36,32 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
   void initState() {
     super.initState();
     _api = widget.api ?? LocationApi(context.read<CookieRequest>());
-    _locations = privateRequest(context, _api.savedLocations);
+    _load();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _search.dispose();
     if (widget.api == null) _api.close();
     super.dispose();
   }
 
-  void _reload() => setState(() => _locations = privateRequest(context, _api.savedLocations));
+  void _load() {
+    _locations = privateRequest(context, _api.savedLocations).then((list) {
+      _items = List.of(list);
+      return list;
+    });
+  }
+
+  void _reload() => setState(_load);
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _query = value.trim().toLowerCase());
+    });
+  }
 
   Future<void> _openForm([PickupLocation? location]) async {
     final saved = await Navigator.of(context).push<PickupLocation>(
@@ -72,12 +94,25 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    setState(() => _deleting = true);
+
+    // Optimistic UI update: remove immediately, restore on failure.
+    final previous = List<PickupLocation>.from(_items ?? const []);
+    setState(() {
+      _deleting = true;
+      _items = previous.where((item) => item.id != location.id).toList();
+      if (_selectedId == location.id) _selectedId = null;
+    });
+
     try {
       await privateRequest(context, () => _api.delete(location.id));
-      if (mounted) _reload();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${location.label} dihapus.')),
+      );
+      _reload();
     } on ApiException catch (error) {
       if (!mounted) return;
+      setState(() => _items = previous);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
@@ -120,38 +155,142 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
               ),
             );
           }
-          final locations = snapshot.data!;
+          final locations = _items ?? snapshot.data!;
           if (locations.isEmpty) {
             return const _EmptyLocations();
           }
-          final selected = locations.firstWhere(
+          final filtered = _query.isEmpty
+              ? locations
+              : locations
+                    .where(
+                      (l) =>
+                          l.label.toLowerCase().contains(_query) ||
+                          l.address.toLowerCase().contains(_query),
+                    )
+                    .toList();
+          final activeList = filtered.isEmpty ? locations : filtered;
+          final selected = activeList.firstWhere(
             (location) => location.id == _selectedId,
-            orElse: () => locations.first,
+            orElse: () => activeList.first,
           );
-          return ListView.separated(
-            padding: const EdgeInsets.only(bottom: 16),
-            itemCount: locations.length + 1,
-            separatorBuilder: (_, index) => index == 0
-                ? const SizedBox.shrink()
-                : const Divider(height: 1, indent: 56, endIndent: 20),
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return _LocationOverview(
+
+          Widget searchField() => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            child: TextField(
+              controller: _search,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Cari lokasi tersimpan…',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+              ),
+            ),
+          );
+
+          Widget overviewWidget({required bool showListHeading}) =>
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _LocationOverview(
+                  key: ValueKey(selected.id),
                   location: selected,
                   onEdit: _deleting ? null : () => _openForm(selected),
+                  showListHeading: showListHeading,
+                ),
+              );
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 720) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        children: [
+                          searchField(),
+                          Expanded(
+                            child: filtered.isEmpty
+                                ? const Center(
+                                    child: Text('Lokasi tidak ditemukan.'),
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    itemCount: filtered.length,
+                                    separatorBuilder: (_, _) => const Divider(
+                                      height: 1,
+                                      indent: 56,
+                                      endIndent: 20,
+                                    ),
+                                    itemBuilder: (context, index) {
+                                      final location = filtered[index];
+                                      return _LocationTile(
+                                        location: location,
+                                        selected: location.id == selected.id,
+                                        onSelect: _deleting
+                                            ? null
+                                            : () => setState(
+                                                () => _selectedId = location.id,
+                                              ),
+                                        onEdit: _deleting
+                                            ? null
+                                            : () => _openForm(location),
+                                        onDelete: _deleting
+                                            ? null
+                                            : () => _delete(location),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      flex: 6,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: overviewWidget(showListHeading: false),
+                      ),
+                    ),
+                  ],
                 );
               }
-              final location = locations[index - 1];
-              return _LocationTile(
-                location: location,
-                selected: location.id == selected.id,
-                onSelect: _deleting
-                    ? null
-                    : () {
-                        setState(() => _selectedId = location.id);
-                      },
-                onEdit: _deleting ? null : () => _openForm(location),
-                onDelete: _deleting ? null : () => _delete(location),
+
+              return ListView.separated(
+                padding: const EdgeInsets.only(bottom: 16),
+                itemCount: filtered.length + 2,
+                separatorBuilder: (_, index) => index < 2
+                    ? const SizedBox.shrink()
+                    : const Divider(height: 1, indent: 56, endIndent: 20),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return overviewWidget(showListHeading: true);
+                  }
+                  if (index == 1) {
+                    return searchField();
+                  }
+                  final location = filtered[index - 2];
+                  return _LocationTile(
+                    location: location,
+                    selected: location.id == selected.id,
+                    onSelect: _deleting
+                        ? null
+                        : () {
+                            setState(() => _selectedId = location.id);
+                          },
+                    onEdit: _deleting ? null : () => _openForm(location),
+                    onDelete: _deleting ? null : () => _delete(location),
+                  );
+                },
               );
             },
           );
@@ -181,10 +320,16 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
 }
 
 class _LocationOverview extends StatelessWidget {
-  const _LocationOverview({required this.location, required this.onEdit});
+  const _LocationOverview({
+    super.key,
+    required this.location,
+    required this.onEdit,
+    this.showListHeading = true,
+  });
 
   final PickupLocation location;
   final VoidCallback? onEdit;
+  final bool showListHeading;
 
   @override
   Widget build(BuildContext context) {
@@ -235,11 +380,13 @@ class _LocationOverview extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1, indent: 20, endIndent: 20),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: Text('Lokasi tersimpan', style: theme.textTheme.titleMedium),
-        ),
+        if (showListHeading) ...[
+          const Divider(height: 1, indent: 20, endIndent: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Text('Lokasi tersimpan', style: theme.textTheme.titleMedium),
+          ),
+        ],
       ],
     );
   }

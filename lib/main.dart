@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import 'routes/app_router.dart';
 import 'screens/auth_gate.dart';
 import 'services/session_provider.dart';
 
@@ -234,6 +235,15 @@ class PinjeminTheme {
         behavior: SnackBarBehavior.floating,
       ),
       dividerTheme: DividerThemeData(color: colors.hairline, thickness: 1),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PinjeminPageTransitionsBuilder(),
+          TargetPlatform.iOS: PinjeminPageTransitionsBuilder(),
+          TargetPlatform.windows: PinjeminPageTransitionsBuilder(),
+          TargetPlatform.macOS: PinjeminPageTransitionsBuilder(),
+          TargetPlatform.linux: PinjeminPageTransitionsBuilder(),
+        },
+      ),
     );
   }
 }
@@ -257,6 +267,7 @@ class PinjeminApp extends StatelessWidget {
         title: 'Pinjemin',
         debugShowCheckedModeBanner: false,
         theme: PinjeminTheme.build(),
+        onGenerateRoute: AppRouter.onGenerateRoute,
         home: const AuthGate(),
       ),
     );
