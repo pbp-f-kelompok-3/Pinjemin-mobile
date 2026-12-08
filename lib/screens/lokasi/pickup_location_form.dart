@@ -55,13 +55,13 @@ class _PickupLocationFormState extends State<PickupLocationForm> {
       _error = null;
     });
     try {
-      await widget.api.save(
+      final saved = await widget.api.save(
         id: widget.location?.id,
         label: _label.text.trim(),
         address: _address.text.trim(),
         point: point,
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, saved);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {

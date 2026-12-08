@@ -41,13 +41,13 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
   void _reload() => setState(() => _locations = _api.savedLocations());
 
   Future<void> _openForm([PickupLocation? location]) async {
-    final saved = await Navigator.of(context).push<bool>(
+    final saved = await Navigator.of(context).push<PickupLocation>(
       MaterialPageRoute(
         builder: (_) => PickupLocationForm(api: _api, location: location),
       ),
     );
-    if (mounted && saved == true) {
-      _selectedId = location?.id;
+    if (mounted && saved != null) {
+      _selectedId = saved.id;
       _reload();
     }
   }
