@@ -9,6 +9,7 @@ import '../services/private_request.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
+import 'deactivate_account_screen.dart';
 import 'edit_profile_page.dart';
 
 /// The logged-in user's own profile, read from [SessionProvider] and
@@ -75,9 +76,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
       if (mounted) setState(() => _switchingMode = false);
     }
@@ -140,6 +140,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: _loggingOut ? null : _logout,
                   icon: const Icon(Icons.logout),
                   label: Text(_loggingOut ? 'Sedang keluar…' : 'Keluar'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: _loggingOut
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DeactivateAccountScreen(),
+                          ),
+                        ),
+                  child: const Text('Nonaktifkan akun'),
                 ),
               ],
             ),
@@ -493,7 +507,10 @@ class _AboutCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('Tentang kamu', style: theme.textTheme.titleMedium),
+                  child: Text(
+                    'Tentang kamu',
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: onEdit,

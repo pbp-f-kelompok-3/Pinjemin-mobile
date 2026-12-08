@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../main.dart';
 import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 import 'sso_webview_screen.dart';
@@ -98,60 +102,101 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.extension<PinjeminColors>()!.mutedText;
+    // Content stays 420 wide on tablets. Padding, not a max-width box, so
+    // IntrinsicHeight measures the text at the width it is laid out at.
+    final side = math.max(20.0, (MediaQuery.sizeOf(context).width - 420) / 2);
 
-    return Scaffold(
-      appBar: Navigator.canPop(context) ? AppBar() : null,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status bar icons on the dark top panel
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, viewport) => SingleChildScrollView(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Image.asset(
-                    'assets/images/logo.png',
-                    height: 56,
-                    semanticLabel: 'Pinjemin',
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    'Masuk ke Pinjemin',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pinjam dan pinjamkan barang sesama mahasiswa UI.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 24),
-                  if (_error != null) ...[
-                    _ErrorBanner(message: _error!),
-                    const SizedBox(height: 16),
-                  ],
-                  ElevatedButton.icon(
-                    onPressed: _loading ? null : _login,
-                    icon: _loading
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login_outlined),
-                    label: Text(
-                      _loading ? 'Menghubungkan...' : 'Masuk dengan SSO UI',
+              constraints: BoxConstraints(minHeight: viewport.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _Hero(
+                        canGoBack: Navigator.canPop(context),
+                        side: side,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Khusus mahasiswa Universitas Indonesia. Akunmu dibuat '
-                    'otomatis saat pertama kali masuk.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(side, 28, side, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Masuk ke Pinjemin',
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 16),
+                            if (_error != null) ...[
+                              _ErrorBanner(message: _error!),
+                              const SizedBox(height: 16),
+                            ],
+                            SizedBox(
+                              height: 56,
+                              child: ElevatedButton.icon(
+                                onPressed: _loading ? null : _login,
+                                icon: _loading
+                                    ? const SizedBox.square(
+                                        dimension: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.login_outlined),
+                                label: Text(
+                                  _loading
+                                      ? 'Menghubungkan...'
+                                      : 'Masuk dengan SSO UI',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    Icons.lock_outline,
+                                    size: 18,
+                                    color: muted,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Kata sandimu hanya diketik di halaman '
+                                    'SSO UI, tidak pernah di aplikasi ini.',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Khusus mahasiswa Universitas Indonesia. '
+                              'Akunmu dibuat otomatis saat pertama kali '
+                              'masuk.',
+                              style: theme.textTheme.bodySmall!.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -159,6 +204,148 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+/// Dark top panel: back button, logo and the promise, with the logo's
+/// slash drawn large behind it.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.canGoBack, required this.side});
+
+  final bool canGoBack;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: ColoredBox(
+        color: PinjeminTheme.ink,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(side, topInset + 12, side, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 48,
+                child: canGoBack
+                    ? Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: IconButton.filled(
+                          // Same label as every other back button in the app
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          onPressed: () => Navigator.maybePop(context),
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.surface,
+                            foregroundColor: PinjeminTheme.ink,
+                            fixedSize: const Size.square(48),
+                            shape: const CircleBorder(),
+                          ),
+                          icon: const Icon(Icons.arrow_back),
+                        ),
+                      )
+                    : null,
+              ),
+              // The slash fills whatever height is left above the logo and
+              // runs on up past the top edge, so it never meets the text
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 88),
+                  child: ExcludeSemantics(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 520),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, progress, _) => CustomPaint(
+                        size: Size.infinite,
+                        painter: _SlashPainter(
+                          color: colors.primary,
+                          progress: progress,
+                          above: topInset + 12 + 48,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Image.asset(
+                'assets/images/logo_on_dark.png',
+                height: 30,
+                semanticLabel: 'Pinjemin',
+              ),
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Pinjam barang dari teman sekampus.',
+                  style: theme.textTheme.headlineMedium!.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Dari kalkulator sampai tenda, cukup ketemuan di kampus. '
+                'Barangmu yang jarang dipakai juga bisa dipinjamkan.',
+                style: theme.textTheme.bodyLarge!.copyWith(
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The logo's slash as one wide yellow band. It ends just above the logo
+/// and runs [above] pixels past the top of its box, to the panel's edge.
+/// [progress] slides it down into place.
+class _SlashPainter extends CustomPainter {
+  const _SlashPainter({
+    required this.color,
+    required this.progress,
+    required this.above,
+  });
+
+  final Color color;
+  final double progress;
+  final double above;
+
+  static final double _lean = math.tan(22 * math.pi / 180);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final band = math.min(56.0, size.width * 0.14);
+    final top = -above - 8;
+    final bottom = size.height;
+    final length = bottom - top;
+    final right = size.width - 8;
+    canvas.translate(0, (1 - progress) * -length);
+
+    final path = Path()
+      ..moveTo(right - band, top)
+      ..lineTo(right, top)
+      ..lineTo(right - length * _lean, bottom)
+      ..lineTo(right - band - length * _lean, bottom)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SlashPainter old) =>
+      old.color != color || old.progress != progress || old.above != above;
 }
 
 class _ErrorBanner extends StatelessWidget {

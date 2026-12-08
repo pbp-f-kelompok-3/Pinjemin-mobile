@@ -174,6 +174,25 @@ void main() {
       expect(background(tester), scheme(tester).primary);
     });
 
+    testWidgets('the logo turns one color on yellow, with no box', (
+      tester,
+    ) async {
+      await pumpOnboarding(tester);
+
+      final logo = tester.widget<Image>(
+        find.image(const AssetImage('assets/images/logo.png')),
+      );
+      expect(logo.color, scheme(tester).onPrimary);
+      expect(logo.colorBlendMode, BlendMode.srcIn);
+      expect(
+        find.ancestor(
+          of: find.byWidget(logo),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('Lanjut opens the profile step', (tester) async {
       await pumpOnboarding(tester);
       await tapText(tester, 'Lanjut');
