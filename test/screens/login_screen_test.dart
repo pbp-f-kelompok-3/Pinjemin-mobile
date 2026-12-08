@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pinjemin_mobile/screens/login_screen.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
@@ -25,24 +26,142 @@ void main() {
     );
   }
 
-  testWidgets('shows the logo, title and SSO button', (tester) async {
+  testWidgets('shows the logo, promise, title and SSO button', (tester) async {
     await pumpSettled(
       tester,
       wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
     );
 
-    // A plain page: no decorative shapes behind the content
     expect(
-      tester.widget<Scaffold>(find.byType(Scaffold)).body,
-      isA<SafeArea>(),
+      find.image(const AssetImage('assets/images/logo_on_dark.png')),
+      findsOneWidget,
     );
     expect(find.bySemanticsLabel('Pinjemin'), findsOneWidget);
+    expect(find.text('Pinjam barang dari teman sekampus.'), findsOneWidget);
     expect(find.text('Masuk ke Pinjemin'), findsOneWidget);
     expect(find.text('Masuk dengan SSO UI'), findsOneWidget);
+    expect(
+      find.textContaining('hanya diketik di halaman SSO UI'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Khusus mahasiswa Universitas Indonesia'),
       findsOneWidget,
     );
+  });
+
+  group('top panel', () {
+    Finder slash() => find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter.runtimeType.toString() == '_SlashPainter',
+    );
+
+    testWidgets('has no app bar and no back button as the first page', (
+      tester,
+    ) async {
+      await pumpSettled(
+        tester,
+        wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('Back'), findsNothing);
+      final style = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(style.value, SystemUiOverlayStyle.light);
+    });
+
+    testWidgets('a round back button returns to the page before', (
+      tester,
+    ) async {
+      await pumpSettled(
+        tester,
+        wrapWithApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openLogin(context),
+              child: const Text('Katalog'),
+            ),
+          ),
+          request: FakeCookieRequest(),
+        ),
+      );
+      await tester.tap(find.text('Katalog'));
+      await tester.pumpAndSettle();
+
+      final back = find.byTooltip('Back');
+      expect(back, findsOneWidget);
+      expect(tester.getSize(back), const Size.square(48));
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: back, matching: find.byType(IconButton)),
+      );
+      expect(button.style!.shape?.resolve({}), isA<CircleBorder>());
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.text('Katalog'), findsOneWidget);
+    });
+
+    testWidgets('the slash slides in, or stays put with reduced motion', (
+      tester,
+    ) async {
+      double progress() =>
+          (tester.widget<CustomPaint>(slash()).painter as dynamic).progress
+              as double;
+
+      await tester.pumpWidget(
+        wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
+      );
+      expect(progress(), 0);
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(progress(), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(progress(), 1);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
+      );
+      expect(progress(), 1);
+    });
+
+    testWidgets('fits a small phone with large text and a landscape tablet', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final (size, scale) in [
+        (const Size(320, 568), 1.3),
+        (const Size(1280, 800), 1.0),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpWidget(const SizedBox());
+        await pumpSettled(
+          tester,
+          wrapWithApp(const LoginScreen(), request: FakeCookieRequest()),
+        );
+
+        expect(tester.takeException(), isNull);
+        final button = find.text('Masuk dengan SSO UI');
+        await tester.scrollUntilVisible(button, 200);
+        expect(button.hitTestable(), findsOneWidget);
+        // On a wide screen the content keeps a readable width
+        expect(
+          tester.getSize(find.byType(ElevatedButton)).width,
+          lessThanOrEqualTo(420),
+        );
+      }
+    });
   });
 
   testWidgets('successful SSO login fills the session', (tester) async {
