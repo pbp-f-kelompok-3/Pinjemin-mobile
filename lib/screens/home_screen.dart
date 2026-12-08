@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../catalog/catalog_api.dart';
 import '../catalog/catalog_section.dart';
+import '../main.dart';
 import '../services/auth_service.dart';
 import '../services/device_location.dart';
 import '../services/location_api.dart';
 import '../services/session_provider.dart';
 import '../widgets/left_drawer.dart';
 import '../widgets/pinjemin_app_bar.dart';
+import 'barang/daftar_barang_page.dart';
+import 'kategori/browse_page.dart';
+import 'login_screen.dart';
 import 'lokasi/nearby_items_section.dart';
+import 'lokasi/saved_locations_page.dart';
+import 'transaksi/daftar_transaksi_page.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.catalogApi});
@@ -24,6 +31,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final LocationApi _locationApi;
   final _catalog = GlobalKey<CatalogSectionState>();
+  LatLng? _position;
   String? _area;
   DateTime? _detectedAt;
 
@@ -44,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
         DateTime.now().difference(_detectedAt!) >=
             const Duration(minutes: 15)) {
       setState(() {
+        _position = null;
         _area = null;
         _detectedAt = null;
       });
@@ -95,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                               if (!mounted || !sheetContext.mounted) return;
                               setState(() {
+                                _position = point;
                                 _area = area;
                                 _detectedAt = DateTime.now();
                               });
@@ -148,12 +158,40 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _syncPosition(LatLng point) async {
+    if (_position == point) return;
+    setState(() {
+      _position = point;
+      _detectedAt = DateTime.now();
+    });
+    try {
+      final area = await _locationApi.currentArea(point);
+      if (mounted && _position == point) {
+        setState(() => _area = area);
+      }
+    } catch (_) {
+      // Top location bar stays optional if reverse-geocoding fails.
+    }
+  }
+
+  void _openPage(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _openPrivatePage(Widget page) {
+    requireSession(context, () => _openPage(page));
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionProvider>();
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final brand = theme.extension<PinjeminColors>() ?? PinjeminColors.light;
+    final firstName = session.profile?.firstName.trim() ?? '';
 
     return Scaffold(
+      backgroundColor: colors.surface,
       appBar: const PinjeminAppBar(),
       drawer: const LeftDrawer(current: 'Beranda'),
       body: RefreshIndicator(
@@ -162,39 +200,213 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.location_on_outlined),
-                title: Text(
-                  _area ?? 'Pilih lokasi',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.keyboard_arrow_down),
-                onTap: _showLocation,
-              ),
+            _LocationBar(
+              area: _area,
+              onTap: _showLocation,
+              brand: brand,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             if (session.isLoggedIn) ...[
-              Text(
-                'Halo, ${session.profile?.firstName ?? ''}',
-                style: theme.textTheme.headlineMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      firstName.isEmpty ? 'Halo!' : 'Halo, $firstName',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      session.isSeller ? 'Mode Minjemin' : 'Mode Minjem',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                 session.isSeller
                     ? 'Kamu sedang di mode Minjemin.'
                     : 'Kamu sedang di mode Minjem.',
-                style: theme.textTheme.bodyLarge,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: brand.mutedText,
+                ),
               ),
-              const SizedBox(height: 24),
+            ] else ...[
+              Text(
+                'Pinjam & pinjamkan di UI',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Cari barang sewaan atau bagikan barangmu ke sesama mahasiswa.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: brand.mutedText,
+                ),
+              ),
             ],
-            NearbyItemsSection(api: _locationApi),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ShortcutPill(
+                    icon: Icons.search_rounded,
+                    label: 'Jelajahi barang',
+                    onTap: () => _openPage(const BrowsePage()),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShortcutPill(
+                    icon: Icons.location_on_outlined,
+                    label: 'Lokasi saya',
+                    onTap: () => _openPrivatePage(const SavedLocationsPage()),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShortcutPill(
+                    icon: Icons.inventory_2_outlined,
+                    label: 'Barang saya',
+                    onTap: () => _openPrivatePage(const DaftarBarangPage()),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShortcutPill(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Transaksi',
+                    onTap: () => _openPrivatePage(const DaftarTransaksiPage()),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            NearbyItemsSection(
+              api: _locationApi,
+              position: _position,
+              onPositionUpdated: _syncPosition,
+            ),
+            const SizedBox(height: 20),
             CatalogSection(key: _catalog, api: widget.catalogApi),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationBar extends StatelessWidget {
+  const _LocationBar({
+    required this.area,
+    required this.onTap,
+    required this.brand,
+  });
+
+  final String? area;
+  final VoidCallback onTap;
+  final PinjeminColors brand;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final hasArea = area != null;
+
+    return Material(
+      color: brand.fieldFill,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                hasArea ? Icons.location_on : Icons.location_on_outlined,
+                size: 20,
+                color: colors.onSurface,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  area ?? 'Pilih lokasi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: hasArea ? FontWeight.w600 : FontWeight.w500,
+                    color: hasArea ? colors.onSurface : brand.mutedText,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: brand.mutedText,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShortcutPill extends StatelessWidget {
+  const _ShortcutPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: colors.onSurface),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

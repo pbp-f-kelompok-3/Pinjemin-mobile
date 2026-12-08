@@ -8,9 +8,16 @@ import '../../services/location_api.dart';
 import 'location_map.dart';
 
 class NearbyItemsSection extends StatefulWidget {
-  const NearbyItemsSection({super.key, required this.api});
+  const NearbyItemsSection({
+    super.key,
+    required this.api,
+    this.position,
+    this.onPositionUpdated,
+  });
 
   final LocationApi api;
+  final LatLng? position;
+  final ValueChanged<LatLng>? onPositionUpdated;
 
   @override
   State<NearbyItemsSection> createState() => _NearbyItemsSectionState();
@@ -27,6 +34,33 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
   @override
   bool get wantKeepAlive => true;
 
+  @override
+  void initState() {
+    super.initState();
+    _position = widget.position;
+    if (_position != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(NearbyItemsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.position != oldWidget.position && widget.position != _position) {
+      _position = widget.position;
+      if (_position != null) {
+        _search();
+      } else {
+        setState(() {
+          _items = null;
+          _error = null;
+        });
+      }
+    }
+  }
+
   Future<void> _search({bool refreshPosition = false}) async {
     setState(() {
       _loading = true;
@@ -39,6 +73,7 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
           : _position!;
       if (!mounted) return;
       setState(() => _position = point);
+      widget.onPositionUpdated?.call(point);
       final items = await widget.api.nearby(point, _radius);
       if (mounted) setState(() => _items = items);
     } on ApiException catch (error) {
@@ -56,21 +91,69 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final items = _items;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Barang di dekatmu', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              _position == null
-                  ? 'Aktifkan lokasi untuk melihat jarak barang.'
-                  : 'Posisi perangkat digunakan untuk menghitung jarak.',
+    final unlocked = _position != null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Barang di dekatmu',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      unlocked
+                          ? 'Menampilkan barang dalam radius $_radius km.'
+                          : 'Nyalakan lokasi untuk membuka peta sekitar.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (unlocked)
+                IconButton(
+                  onPressed:
+                      _loading ? null : () => _search(refreshPosition: true),
+                  icon: const Icon(Icons.my_location, size: 20),
+                  tooltip: 'Perbarui lokasi',
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!unlocked) ...[
+            _LockedMapPreview(
+              loading: _loading,
+              onUnlock: () => _search(refreshPosition: true),
             ),
-            const SizedBox(height: 12),
+            if (_error case final error?) ...[
+              const SizedBox(height: 10),
+              Text(
+                error,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.error,
+                ),
+              ),
+            ],
+          ] else ...[
             Align(
               alignment: Alignment.centerLeft,
               child: SegmentedButton<int>(
@@ -83,38 +166,46 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
                     ? null
                     : (selection) {
                         setState(() => _radius = selection.single);
-                        if (_position != null) _search();
+                        _search();
                       },
               ),
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _loading ? null : () => _search(refreshPosition: true),
-              icon: const Icon(Icons.my_location),
-              label: Text(
-                _position == null ? 'Gunakan lokasi saya' : 'Perbarui lokasi',
-              ),
-            ),
-            const SizedBox(height: 12),
             LocationMap(
-              key: ValueKey(_position),
-              initialCenter: _position ?? campusCenter,
-              initialZoom: 14,
+              key: ValueKey((_position, _radius)),
+              initialCenter: _position!,
+              initialZoom: _radius >= 2 ? 13 : 14,
               point: _position,
+              radiusMeters: _radius * 1000.0,
               items: items ?? const [],
+              height: 240,
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
             ),
-            if (_loading) const LinearProgressIndicator(),
-            if (_error case final error?)
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            if (items != null) ...[
+            if (_loading) ...[
               const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ],
+            if (_error case final error?) ...[
+              const SizedBox(height: 8),
+              Text(error, style: TextStyle(color: colors.error)),
+            ],
+            if (items != null) ...[
+              const SizedBox(height: 10),
               if (items.isEmpty)
-                Text('Belum ada barang dalam radius $_radius km.')
+                Text(
+                  'Belum ada barang dalam radius $_radius km.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                )
               else ...[
                 Text(
                   'Lokasi barang di peta hanya perkiraan.',
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
+                const SizedBox(height: 4),
                 for (final item in items)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -123,12 +214,116 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
                     subtitle: Text(
                       '${item.area} · ${item.distanceKm.toStringAsFixed(2)} km',
                     ),
-                    trailing: Text(item.price),
+                    trailing: Text(
+                      item.price,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
               ],
             ],
           ],
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockedMapPreview extends StatelessWidget {
+  const _LockedMapPreview({
+    required this.loading,
+    required this.onUnlock,
+  });
+
+  final bool loading;
+  final VoidCallback onUnlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.28,
+              child: IgnorePointer(
+                child: const LocationMap(
+                  initialCenter: campusCenter,
+                  initialZoom: 14,
+                  height: 220,
+                  borderRadius: BorderRadius.zero,
+                  preview: true,
+                ),
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 204),
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow.withValues(alpha: 0.72),
+                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: 21,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Lokasi belum aktif',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Aktifkan lokasi untuk melihat jarak barang terdekat.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: loading ? null : onUnlock,
+                    icon: loading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location, size: 18),
+                    label: Text(
+                      loading ? 'Mendeteksi lokasi…' : 'Gunakan lokasi saya',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

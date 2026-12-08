@@ -16,6 +16,7 @@ class LocationMap extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
     this.preview = false,
     this.point,
+    this.radiusMeters,
     this.items = const [],
   });
 
@@ -26,6 +27,7 @@ class LocationMap extends StatelessWidget {
   final BorderRadius borderRadius;
   final bool preview;
   final LatLng? point;
+  final double? radiusMeters;
   final List<NearbyItem> items;
 
   @override
@@ -58,6 +60,20 @@ class LocationMap extends StatelessWidget {
               userAgentPackageName: 'id.ac.ui.pbp.pinjemin',
               panBuffer: 0,
             ),
+            if (point case final center?)
+              if (radiusMeters case final meters?)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: center,
+                      radius: meters,
+                      useRadiusInMeter: true,
+                      color: colors.primary.withValues(alpha: 0.18),
+                      borderColor: colors.primary.withValues(alpha: 0.8),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
             MarkerLayer(
               markers: [
                 for (final item in items)
