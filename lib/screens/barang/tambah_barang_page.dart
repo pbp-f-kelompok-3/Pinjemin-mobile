@@ -13,6 +13,7 @@ import '../../models/location.dart';
 import '../../services/auth_service.dart';
 import '../../services/barang_api.dart';
 import '../../services/location_api.dart';
+import '../lokasi/location_map.dart';
 import '../lokasi/pickup_location_form.dart';
 
 class TambahBarangPage extends StatefulWidget {
@@ -175,12 +176,23 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
     if (_busy || _loadingLocations) return;
     setState(() => _openingLocation = true);
     try {
-      final saved = await Navigator.of(context).push<bool>(
+      final saved = await Navigator.of(context).push<PickupLocation>(
         MaterialPageRoute(
           builder: (_) => PickupLocationForm(api: _locationApi),
         ),
       );
-      if (mounted && saved == true) await _loadLocations();
+      if (mounted && saved != null) {
+        await _loadLocations();
+        if (mounted) {
+          _change('pickup_location', () {
+            final current = _locations ?? const <PickupLocation>[];
+            if (!current.any((location) => location.id == saved.id)) {
+              _locations = [...current, saved];
+            }
+            _pickupLocation = saved.id;
+          });
+        }
+      }
     } finally {
       if (mounted) setState(() => _openingLocation = false);
     }
@@ -422,9 +434,86 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
     );
   }
 
+  PickupLocation? _selectedLocation(List<PickupLocation> locations) {
+    final targetId = _pickupLocation == _keepLocation
+        ? widget.barang?.lokasi
+        : _pickupLocation;
+    if (targetId == null) return null;
+    for (final location in locations) {
+      if (location.id == targetId) return location;
+    }
+    return null;
+  }
+
+  Widget _locationPreviewCard(PickupLocation location) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LocationMap(
+            key: ValueKey(location.point),
+            initialCenter: location.point,
+            initialZoom: 16,
+            point: location.point,
+            height: 170,
+            borderRadius: BorderRadius.zero,
+            preview: true,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                  child: const Icon(Icons.location_on, size: 16),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        location.label,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      if (location.address.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          location.address,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _locationFields() {
     final barang = widget.barang;
     final locations = _locations ?? const <PickupLocation>[];
+    final selectedLocation = _selectedLocation(locations);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -434,6 +523,7 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
         ],
         if (barang != null || locations.isNotEmpty)
           DropdownButtonFormField<int>(
+            key: ValueKey(_pickupLocation),
             initialValue: _pickupLocation,
             isExpanded: true,
             decoration: _decoration('Lokasi penjemputan', 'pickup_location'),
@@ -458,6 +548,7 @@ class _TambahBarangPageState extends State<TambahBarangPage> {
                       _change('pickup_location', () => _pickupLocation = id),
             validator: (id) => id == null ? 'Pilih lokasi penjemputan.' : null,
           ),
+        if (selectedLocation != null) _locationPreviewCard(selectedLocation),
         if (_loadingLocations) const LinearProgressIndicator(),
         if (_locationsError case final error?) _retry(error, _loadLocations),
         if (!_loadingLocations && _locationsError == null && locations.isEmpty)
