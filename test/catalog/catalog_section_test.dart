@@ -590,13 +590,18 @@ void main() {
   ) async {
     await showCatalog(tester, (request) async {
       return switch (request.url.path) {
-        catalogPath => page([1]),
+        catalogPath => page(
+          [1],
+          overrides: {
+            1: {'area_penjemputan': 'Barel UI'},
+          },
+        ),
         '${catalogPath}1/' => detail(
           1,
           overrides: {
-            'area_penjemputan': 'Kutek UI',
+            'area_penjemputan': 'Barel UI',
             'lokasi_peta': {
-              'label': 'Kutek UI',
+              'label': 'Barel UI',
               'latitude': -6.365,
               'longitude': 106.825,
               'is_approximate': true,
@@ -607,8 +612,10 @@ void main() {
       };
     });
     await tester.pumpAndSettle();
+    expect(find.text('Barel UI'), findsOneWidget);
     await tapText(tester, 'Barang 1');
 
+    expect(find.text('Barel UI'), findsNWidgets(2));
     expect(find.text('Titik Lokasi Penjemputan'), findsOneWidget);
     expect(find.byType(LocationMap), findsOneWidget);
     expect(
@@ -640,8 +647,9 @@ void main() {
       await tester.pumpAndSettle();
       await tapText(tester, 'Barang 1');
 
-      expect(find.text(missingArea), findsNothing);
-      expect(find.text('SR Royal Kost & Kontrakan'), findsNWidgets(2));
+      expect(find.text(missingArea), findsOneWidget);
+      expect(find.text('Area perkiraan penjemputan'), findsOneWidget);
+      expect(find.text('SR Royal Kost & Kontrakan'), findsNothing);
       expect(find.text('Titik Lokasi Penjemputan'), findsOneWidget);
       expect(find.byType(LocationMap), findsOneWidget);
       expect(find.text('Buka di Google Maps'), findsOneWidget);
