@@ -1,3 +1,30 @@
+class TransactionReview {
+  const TransactionReview({
+    required this.rating,
+    required this.komentar,
+    this.createdAt,
+  });
+
+  static TransactionReview? fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final rawRating = value['rating'];
+    final rating = rawRating is num ? rawRating.toInt() : null;
+    final komentar = _stringOrNull(value['komentar'] ?? value['comment']);
+    if (rating == null || rating < 1 || rating > 5 || komentar == null) {
+      return null;
+    }
+    return TransactionReview(
+      rating: rating,
+      komentar: komentar,
+      createdAt: _dateTimeOrNull(value['created_at']),
+    );
+  }
+
+  final int rating;
+  final String komentar;
+  final DateTime? createdAt;
+}
+
 class RentalTransaction {
   const RentalTransaction({
     required this.id,
@@ -10,6 +37,7 @@ class RentalTransaction {
     this.total,
     this.pickupLocation,
     this.whatsappUrl,
+    this.review,
     this.partnerName,
     this.role,
     this.stage,
@@ -79,6 +107,7 @@ class RentalTransaction {
       whatsappUrl: parseWhatsAppUri(
         _first(json, ['whatsapp_url', 'wa_link', 'whatsapp_link']),
       ),
+      review: TransactionReview.fromJson(_first(json, ['review', 'ulasan'])),
       partnerName: partner == null ? null : '$partner',
       role: _stringOrNull(json['role']),
       stage: _stringOrNull(json['stage']),
@@ -106,6 +135,7 @@ class RentalTransaction {
   final num? total;
   final String? pickupLocation;
   final Uri? whatsappUrl;
+  final TransactionReview? review;
   final String? partnerName;
   final String? role;
   final String? stage;
@@ -219,4 +249,33 @@ Uri? extractWhatsAppUriFromHtml(String html) {
   final match = _waHrefPattern.firstMatch(html);
   if (match == null) return null;
   return parseWhatsAppUri(match.group(1));
+}
+
+final _reviewScorePattern = RegExp(
+  r'''class=["']tr-review-score["'][^>]*>\s*\((\d)/5\)''',
+  caseSensitive: false,
+);
+final _reviewTextPattern = RegExp(
+  r'''class=["']tr-review-text["'][^>]*>([\s\S]*?)</p>''',
+  caseSensitive: false,
+);
+
+TransactionReview? extractReviewFromHtml(String html) {
+  final scoreMatch = _reviewScorePattern.firstMatch(html);
+  final textMatch = _reviewTextPattern.firstMatch(html);
+  if (scoreMatch == null || textMatch == null) return null;
+  final rating = int.tryParse(scoreMatch.group(1) ?? '');
+  if (rating == null || rating < 1 || rating > 5) return null;
+  var comment = (textMatch.group(1) ?? '')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#x27;', "'")
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .trim();
+  if (comment.startsWith('"') && comment.endsWith('"') && comment.length >= 2) {
+    comment = comment.substring(1, comment.length - 1).trim();
+  }
+  if (comment.isEmpty) return null;
+  return TransactionReview(rating: rating, komentar: comment);
 }

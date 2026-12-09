@@ -367,4 +367,83 @@ void main() {
 
     expect(find.text('Hubungi peminjam via WhatsApp'), findsOneWidget);
   });
+
+  testWidgets(
+    'TransactionDetailPage hides check-payment and allows rating when completed',
+    (tester) async {
+      var reviewed = false;
+      final client = MockClient((request) async {
+        if (request.method == 'POST' && request.url.path.endsWith('/review/')) {
+          reviewed = true;
+        }
+        return http.Response(
+          jsonEncode({
+            'id': 'order-done-1',
+            'item_name': 'Proyektor Mini',
+            'role': 'borrower',
+            'partner_name': 'Fauzan',
+            'status': 'selesai',
+            'stage': 'Selesai',
+            'pickup_location': 'Gerbang Kutek',
+            'actions': ['check-payment', if (!reviewed) 'review'],
+            if (reviewed)
+              'review': {
+                'rating': 5,
+                'komentar': 'Barang mulus dan sangat membantu.',
+              },
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final api = TransactionApi(
+        FakeCookieRequest(),
+        baseUrl: 'https://review-detail.pinjemin.test',
+        client: client,
+      );
+      addTearDown(api.close);
+
+      await pumpSettled(
+        tester,
+        wrapWithApp(
+          TransactionDetailPage(
+            initial: RentalTransaction.fromJson({
+              'id': 'order-done-1',
+              'item_name': 'Proyektor Mini',
+              'role': 'borrower',
+              'partner_name': 'Fauzan',
+              'status': 'selesai',
+              'stage': 'Selesai',
+              'actions': ['check-payment', 'review'],
+            }),
+            api: api,
+          ),
+          request: FakeCookieRequest(),
+          session: SessionProvider()..setProfile(sampleProfile()),
+        ),
+      );
+
+      // Tombol Periksa pembayaran tidak tampil saat pesanan sudah selesai.
+      expect(find.text('Periksa pembayaran'), findsNothing);
+      expect(find.text('Beri Rating & Ulasan Pemilik'), findsOneWidget);
+
+      await tester.tap(find.text('Beri Rating & Ulasan Pemilik'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Barang mulus dan sangat membantu.',
+      );
+      await tester.tap(find.text('Kirim Ulasan'));
+      await tester.pumpAndSettle();
+
+      expect(reviewed, isTrue);
+      expect(find.text('Ulasan yang Kamu Berikan'), findsOneWidget);
+      expect(find.text('(5/5)'), findsOneWidget);
+      expect(
+        find.text('"Barang mulus dan sangat membantu."'),
+        findsOneWidget,
+      );
+      expect(find.text('Beri Rating & Ulasan Pemilik'), findsNothing);
+    },
+  );
 }

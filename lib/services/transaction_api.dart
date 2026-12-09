@@ -53,14 +53,19 @@ class TransactionApi {
 
   Future<RentalTransaction> detail(String id) => _order('GET', _path(id));
 
-  /// Membaca koordinat titik temu lengkap (`order-pickup-data`) dan tautan
-  /// WhatsApp (`https://wa.me/...`) dari halaman detail transaksi web
-  /// `/transaksi/<id>/` untuk pemilik & peminjam terkait.
-  Future<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})> orderWebExtras(
-    String id,
-  ) async {
+  /// Membaca koordinat titik temu lengkap (`order-pickup-data`), tautan
+  /// WhatsApp (`https://wa.me/...`), dan ulasan tersimpan dari halaman detail
+  /// transaksi web `/transaksi/<id>/` untuk pemilik & peminjam terkait.
+  Future<
+    ({
+      CatalogPickupMap? pickupMap,
+      Uri? whatsappUrl,
+      TransactionReview? review,
+    })
+  >
+  orderWebExtras(String id) async {
     if (!supportsWebPickupFallback) {
-      return (pickupMap: null, whatsappUrl: null);
+      return (pickupMap: null, whatsappUrl: null, review: null);
     }
     final uri = Uri.parse(baseUrl).resolve(
       '/transaksi/${Uri.encodeComponent(id)}/',
@@ -77,7 +82,7 @@ class TransactionApi {
           .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
         response.stream.listen(null).cancel().ignore();
-        return (pickupMap: null, whatsappUrl: null);
+        return (pickupMap: null, whatsappUrl: null, review: null);
       }
       final bytes = BytesBuilder(copy: false);
       const limit = 2 * 1024 * 1024;
@@ -93,14 +98,72 @@ class TransactionApi {
       return (
         pickupMap: CatalogPickupMap.fromOrderHtml(html),
         whatsappUrl: extractWhatsAppUriFromHtml(html),
+        review: extractReviewFromHtml(html),
       );
     } on Exception {
-      return (pickupMap: null, whatsappUrl: null);
+      return (pickupMap: null, whatsappUrl: null, review: null);
     }
   }
 
   Future<CatalogPickupMap?> pickupRouteMap(String id) async =>
       (await orderWebExtras(id)).pickupMap;
+
+  /// Mengirim rating & ulasan untuk pesanan selesai melalui API DRF, dengan
+  /// fallback otomatis ke form web `/transaksi/<id>/ulasan/` bila endpoint API
+  /// belum ter-deploy di server PWS.
+  Future<RentalTransaction> submitReview(
+    String id, {
+    required int rating,
+    required String comment,
+  }) async {
+    try {
+      return await _order(
+        'POST',
+        '${_path(id)}review/',
+        body: {'rating': rating, 'komentar': comment.trim()},
+      );
+    } on ApiException catch (error) {
+      if (error.message != 'Pesanan atau layanan transaksi tidak tersedia.') {
+        rethrow;
+      }
+    }
+    final uri = Uri.parse(baseUrl).resolve(
+      '/transaksi/${Uri.encodeComponent(id)}/ulasan/',
+    );
+    final request = http.Request('POST', uri)
+      ..followRedirects = false
+      ..headers['Accept'] = 'text/html'
+      ..headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    await _session.init();
+    final cookie = _session.headers['cookie'];
+    if (!kIsWeb && cookie != null) request.headers['Cookie'] = cookie;
+    final csrf = _session.cookies['csrftoken']?.value;
+    if (csrf != null) request.headers['X-CSRFToken'] = csrf;
+    if (!kIsWeb) {
+      request.headers['Origin'] = uri.origin;
+      request.headers['Referer'] = uri.toString();
+    }
+    request.bodyFields = {
+      'rating': '$rating',
+      'komentar': comment.trim(),
+      if (csrf != null) 'csrfmiddlewaretoken': csrf,
+    };
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const ApiException(kNetworkErrorMessage);
+    } on http.ClientException {
+      throw const ApiException(kNetworkErrorMessage);
+    }
+    if (response.statusCode != 302 && response.statusCode != 200) {
+      throw const ApiException('Ulasan gagal disimpan. Coba lagi.');
+    }
+    return detail(id);
+  }
 
   Future<RentalTransaction> createDraft({
     required int itemId,

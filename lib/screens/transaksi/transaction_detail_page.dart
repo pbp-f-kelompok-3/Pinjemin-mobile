@@ -39,9 +39,17 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
   bool _awaitingPayment = false;
   bool _currentData = false;
   String? _message;
-  Future<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})>? _webExtrasFuture;
+  Future<
+    ({
+      CatalogPickupMap? pickupMap,
+      Uri? whatsappUrl,
+      TransactionReview? review,
+    })
+  >?
+  _webExtrasFuture;
   String? _webExtrasOrderId;
   String? _webExtrasStatus;
+  TransactionReview? _submittedReview;
 
   void _ensureWebExtras() {
     if (!_api.supportsWebPickupFallback ||
@@ -58,7 +66,51 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
     _webExtrasStatus = _order.normalizedStatus;
     _webExtrasFuture = _api
         .orderWebExtras(_order.id)
-        .catchError((_) => (pickupMap: null, whatsappUrl: null));
+        .catchError(
+          (_) => (pickupMap: null, whatsappUrl: null, review: null),
+        );
+  }
+
+  Future<void> _openReviewDialog() async {
+    final result = await showDialog<({int rating, String comment})>(
+      context: context,
+      builder: (_) => _ReviewDialog(
+        itemName: _order.itemName,
+        ownerName: _order.partnerName,
+      ),
+    );
+    if (result == null || !_isCurrent) return;
+    await _run(() async {
+      final updated = await privateRequest(
+        context,
+        () => _api.submitReview(
+          _order.id,
+          rating: result.rating,
+          comment: result.comment,
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _order = updated;
+        _submittedReview =
+            updated.review ??
+            TransactionReview(
+              rating: result.rating,
+              komentar: result.comment,
+            );
+        _message = updated.warning;
+        _currentData = true;
+        _webExtrasFuture = null;
+        _ensureWebExtras();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Terima kasih! Ulasan bintang ${result.rating} berhasil disimpan.',
+          ),
+        ),
+      );
+    });
   }
 
   String get _whatsappButtonLabel => switch (_order.role) {
@@ -260,71 +312,53 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
                 ),
               ),
             if (_webExtrasFuture case final future?)
-              FutureBuilder<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})>(
+              FutureBuilder<
+                ({
+                  CatalogPickupMap? pickupMap,
+                  Uri? whatsappUrl,
+                  TransactionReview? review,
+                })
+              >(
                 future: future,
                 builder: (context, snapshot) {
                   final pickupMap = snapshot.data?.pickupMap;
                   final whatsappUri =
                       _order.whatsappUrl ?? snapshot.data?.whatsappUrl;
-                  if (pickupMap == null && whatsappUri == null) {
-                    return const SizedBox.shrink();
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (pickupMap != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 12),
-                          child: PickupRouteCard(
-                            pickupMap: pickupMap,
-                            title: 'Rute Lokasi Penjemputan',
-                            areaTitle: _order.pickupLocation ?? pickupMap.label,
-                            autoActivateLocation: _api.supportsAutoLocation,
-                          ),
-                        ),
-                      if (whatsappUri != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF25D366),
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: () => _openWhatsApp(whatsappUri),
-                            icon: const Icon(Icons.chat_outlined, size: 20),
-                            label: Text(_whatsappButtonLabel),
-                          ),
-                        ),
-                    ],
+                  final activeReview =
+                      _submittedReview ??
+                      _order.review ??
+                      snapshot.data?.review;
+                  final canReview =
+                      _currentData &&
+                      _order.normalizedStatus == 'completed' &&
+                      _order.role == 'borrower' &&
+                      activeReview == null;
+                  return _buildExtrasSection(
+                    pickupMap: pickupMap,
+                    whatsappUri: whatsappUri,
+                    activeReview: activeReview,
+                    canReview: canReview,
                   );
                 },
               )
-            else if (_order.whatsappUrl case final whatsappUri?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => _openWhatsApp(whatsappUri),
-                  icon: const Icon(Icons.chat_outlined, size: 20),
-                  label: Text(_whatsappButtonLabel),
-                ),
+            else
+              _buildExtrasSection(
+                pickupMap: null,
+                whatsappUri: _order.whatsappUrl,
+                activeReview: _submittedReview ?? _order.review,
+                canReview:
+                    _currentData &&
+                    _order.normalizedStatus == 'completed' &&
+                    _order.role == 'borrower' &&
+                    (_submittedReview ?? _order.review) == null,
               ),
             if (_message case final message?) Text(message),
             if (_busy) const LinearProgressIndicator(),
             if (_currentData)
               for (final entry in labels.entries)
-                if (_order.actions.contains(entry.key))
+                if (_order.actions.contains(entry.key) &&
+                    !(entry.key == 'check-payment' &&
+                        _order.normalizedStatus == 'completed'))
                   OutlinedButton(
                     onPressed: _busy
                         ? null
@@ -339,6 +373,271 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildExtrasSection({
+    required CatalogPickupMap? pickupMap,
+    required Uri? whatsappUri,
+    required TransactionReview? activeReview,
+    required bool canReview,
+  }) {
+    if (pickupMap == null &&
+        whatsappUri == null &&
+        activeReview == null &&
+        !canReview) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pickupMap != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 12),
+            child: PickupRouteCard(
+              pickupMap: pickupMap,
+              title: 'Rute Lokasi Penjemputan',
+              areaTitle: _order.pickupLocation ?? pickupMap.label,
+              autoActivateLocation: _api.supportsAutoLocation,
+            ),
+          ),
+        if (whatsappUri != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () => _openWhatsApp(whatsappUri),
+              icon: const Icon(Icons.chat_outlined, size: 20),
+              label: Text(_whatsappButtonLabel),
+            ),
+          ),
+        if (canReview)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _busy ? null : _openReviewDialog,
+              icon: const Icon(Icons.star_rounded, size: 20),
+              label: const Text('Beri Rating & Ulasan Pemilik'),
+            ),
+          ),
+        if (activeReview != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: _ReviewSummaryCard(
+              review: activeReview,
+              isBorrower: _order.role == 'borrower',
+              partnerName: _order.partnerName,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReviewSummaryCard extends StatelessWidget {
+  const _ReviewSummaryCard({
+    required this.review,
+    required this.isBorrower,
+    this.partnerName,
+  });
+
+  final TransactionReview review;
+  final bool isBorrower;
+  final String? partnerName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = isBorrower
+        ? 'Ulasan yang Kamu Berikan'
+        : partnerName != null
+        ? 'Ulasan dari Peminjam ($partnerName)'
+        : 'Ulasan dari Peminjam';
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 1; i <= 5; i++)
+                  Icon(
+                    i <= review.rating
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 20,
+                    color: i <= review.rating
+                        ? const Color(0xFFFFC400)
+                        : colors.outline,
+                  ),
+                const SizedBox(width: 8),
+                Text(
+                  '(${review.rating}/5)',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '"${review.komentar}"',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurface,
+              ),
+            ),
+            if (review.createdAt case final created?) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Ditulis pada ${_time(created)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewDialog extends StatefulWidget {
+  const _ReviewDialog({required this.itemName, this.ownerName});
+
+  final String itemName;
+  final String? ownerName;
+
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  static const _ratingLabels = {
+    5: 'Sangat Memuaskan',
+    4: 'Memuaskan & Terawat',
+    3: 'Cukup Baik',
+    2: 'Kurang Memuaskan',
+    1: 'Tidak Memuaskan',
+  };
+
+  final _form = GlobalKey<FormState>();
+  final _comment = TextEditingController();
+  int _rating = 5;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(context, (rating: _rating, comment: _comment.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return AlertDialog(
+      title: const Text('Beri Rating & Ulasan'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.ownerName == null
+                    ? 'Bagaimana pengalamanmu meminjam ${widget.itemName}?'
+                    : 'Bagaimana pengalamanmu meminjam ${widget.itemName} dari ${widget.ownerName}?',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var star = 1; star <= 5; star++)
+                    IconButton(
+                      tooltip: '$star bintang',
+                      onPressed: () => setState(() => _rating = star),
+                      icon: Icon(
+                        star <= _rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 32,
+                        color: star <= _rating
+                            ? const Color(0xFFFFC400)
+                            : colors.outline,
+                      ),
+                    ),
+                ],
+              ),
+              Text(
+                '$_rating Bintang · ${_ratingLabels[_rating]}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _comment,
+                maxLines: 4,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: 'Ulasan & Komentar',
+                  hintText:
+                      'Ceritakan kondisi barang, ketepatan waktu, dan keramahan pemilik...',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Tuliskan komentar ulasan terlebih dahulu.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Kirim Ulasan'),
+        ),
+      ],
     );
   }
 }
