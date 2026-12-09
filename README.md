@@ -120,7 +120,13 @@ Tabel berikut mencatat rute yang digunakan klien Flutter. API transaksi di Djang
 
 ## Pratinjau Aplikasi
 
-![Pratinjau Pinjemin Mobile](flutter_01.png)
+| Masuk SSO UI | Beranda & Barang di Dekatmu | Tambah Barang & Peta |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-login-sso.jpg" alt="Masuk SSO UI Pinjemin" width="220" /> | <img src="docs/screenshots/02-beranda-nearby.jpg" alt="Beranda dan Barang di Dekatmu" width="220" /> | <img src="docs/screenshots/03-tambah-barang-peta.jpg" alt="Tambah Barang dengan Pratinjau Peta" width="220" /> |
+
+| Profil & Mode Akun | Reputasi & Ulasan |
+| :---: | :---: |
+| <img src="docs/screenshots/04-profil-mode.jpg" alt="Profil dan Mode Akun Pinjemin" width="220" /> | <img src="docs/screenshots/05-profil-ulasan.jpg" alt="Reputasi dan Ulasan Pinjemin" width="220" /> |
 
 ## Transparansi Penggunaan AI & Tinjauan Teknis Tim
 
