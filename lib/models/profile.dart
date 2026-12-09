@@ -17,6 +17,7 @@ class Profile {
     required this.bio,
     required this.location,
     required this.photoUrl,
+    this.showPhotoInPublicCatalog,
     required this.mode,
     required this.modeLabel,
     required this.isSeller,
@@ -36,6 +37,8 @@ class Profile {
   final String bio;
   final String location;
   final String? photoUrl;
+
+  final bool? showPhotoInPublicCatalog;
   final String mode;
   final String modeLabel;
   final bool isSeller;
@@ -55,6 +58,10 @@ class Profile {
         bio: json['bio'],
         location: json['location'],
         photoUrl: json['photo_url'],
+        showPhotoInPublicCatalog: switch (json['show_photo_in_public_catalog']) {
+          final bool enabled => enabled,
+          _ => null,
+        },
         mode: json['mode'],
         modeLabel: json['mode_label'],
         isSeller: json['is_seller'],
@@ -75,6 +82,7 @@ class Profile {
         'bio': bio,
         'location': location,
         'photo_url': photoUrl,
+        'show_photo_in_public_catalog': ?showPhotoInPublicCatalog,
         'mode': mode,
         'mode_label': modeLabel,
         'is_seller': isSeller,

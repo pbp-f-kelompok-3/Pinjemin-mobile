@@ -39,6 +39,7 @@ void main() {
     WidgetTester tester, {
     Map<String, dynamic>? profile,
     PhotoPicker? pickPhoto,
+    Map<String, dynamic>? refreshedProfile,
   }) async {
     tester.view.physicalSize = const Size(412, 1400);
     tester.view.devicePixelRatio = 1;
@@ -49,7 +50,8 @@ void main() {
       responders: {
         'GET /akun/api/me/': (_) => {
           'status': true,
-          'profile': profileJson()..['phone'] = '081299998888',
+          'profile':
+              refreshedProfile ?? (profileJson()..['phone'] = '081299998888'),
         },
       },
     );
@@ -112,7 +114,37 @@ void main() {
     expect(textOf(tester, 'Bio singkat'), 'Suka kucing.');
     expect(find.text('Pilih foto'), findsOneWidget);
     expect(find.text('Hapus foto'), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
   });
+
+  for (final enabled in [true, false]) {
+    testWidgets('saves explicit catalog photo setting $enabled', (
+      tester,
+    ) async {
+      const key = 'show_photo_in_public_catalog';
+      await openPage(
+        tester,
+        profile: profileJson()..[key] = !enabled,
+        refreshedProfile: profileJson()..[key] = enabled,
+      );
+      final toggle = find.widgetWithText(
+        SwitchListTile,
+        'Tampilkan foto profil di katalog publik',
+      );
+      expect(tester.widget<SwitchListTile>(toggle).value, !enabled);
+      expect(find.textContaining('Nama SSO'), findsOneWidget);
+      expect(find.textContaining('tanpa login'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, enabled);
+      await save(tester, (outgoing) async {
+        expect(outgoing.fields[key], enabled.toString());
+        return redirectTo('/akun/profil/');
+      });
+      expect(popped, [true]);
+      expect(session.profile!.showPhotoInPublicCatalog, enabled);
+    });
+  }
 
   testWidgets('a meeting point chip fills the location', (tester) async {
     await openPage(tester);
