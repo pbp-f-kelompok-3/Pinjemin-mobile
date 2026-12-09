@@ -286,4 +286,91 @@ void main() {
     );
     await expectLater(api.list(), throwsA(isA<CatalogException>()));
   });
+
+  test('parses valid lokasi_peta on detail and rejects invalid coordinates', () {
+    final base = Uri.parse(origin);
+    final withMap = CatalogItem.fromJson(
+      {
+        ...row(1),
+        'deskripsi': 'Deskripsi',
+        'lokasi_peta': {
+          'label': 'Kutek UI',
+          'latitude': -6.365,
+          'longitude': 106.825,
+          'is_approximate': true,
+        },
+      },
+      base,
+      detail: true,
+    );
+    expect(withMap.lokasiPeta, isNotNull);
+    expect(withMap.lokasiPeta!.label, 'Kutek UI');
+    expect(withMap.lokasiPeta!.point.latitude, -6.365);
+    expect(withMap.lokasiPeta!.point.longitude, 106.825);
+    expect(withMap.lokasiPeta!.isApproximate, isTrue);
+
+    final listItem = CatalogItem.fromJson(
+      {
+        ...row(1),
+        'lokasi_peta': {
+          'label': 'Kutek UI',
+          'latitude': -6.365,
+          'longitude': 106.825,
+          'is_approximate': true,
+        },
+      },
+      base,
+    );
+    expect(listItem.lokasiPeta, isNull);
+
+    for (final invalid in [
+      null,
+      'invalid',
+      {'latitude': 95.0, 'longitude': 106.825},
+      {'latitude': -6.365, 'longitude': 200.0},
+      {'latitude': double.nan, 'longitude': 106.825},
+      {'latitude': '-6.365', 'longitude': '106.825'},
+    ]) {
+      final parsed = CatalogItem.fromJson(
+        {...row(1), 'deskripsi': 'Deskripsi', 'lokasi_peta': invalid},
+        base,
+        detail: true,
+      );
+      expect(parsed.lokasiPeta, isNull, reason: '$invalid');
+    }
+  });
+
+  test('parses pickup-detail-data json_script from web detail HTML', () async {
+    const html = r'''
+      <html><body>
+        <script id="pickup-detail-data" type="application/json">{"label": "SR Royal Kost \u0026 Kontrakan", "latitude": -6.365, "longitude": 106.825, "isApproximate": true}</script>
+      </body></html>
+    ''';
+    final parsed = CatalogPickupMap.fromDetailHtml(html);
+    expect(parsed, isNotNull);
+    expect(parsed!.label, 'SR Royal Kost & Kontrakan');
+    expect(parsed.point.latitude, -6.365);
+    expect(parsed.point.longitude, 106.825);
+    expect(parsed.isApproximate, isTrue);
+
+    expect(CatalogPickupMap.fromDetailHtml('<html>no map</html>'), isNull);
+    expect(
+      CatalogPickupMap.fromDetailHtml(
+        '<script id="pickup-detail-data" type="application/json">{bad}</script>',
+      ),
+      isNull,
+    );
+
+    final api = CatalogApi(
+      baseUrl: origin,
+      enableWebPickupFallback: true,
+      client: MockClient((req) async {
+        expect(req.url.toString(), '$origin/barang/42/');
+        return http.Response(html, 200);
+      }),
+    );
+    final loaded = await api.pickupMap(42);
+    expect(loaded, isNotNull);
+    expect(loaded!.label, 'SR Royal Kost & Kontrakan');
+  });
 }

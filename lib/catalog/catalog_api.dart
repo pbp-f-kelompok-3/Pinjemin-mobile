@@ -57,6 +57,8 @@ class CatalogApi {
   final bool _ownsClient;
   final bool supportsWebPickupFallback;
 
+  bool get supportsAutoLocation => _ownsClient;
+
   Uri get origin => _origin;
 
   Future<CatalogActions> actions(CookieRequest session, int id) async {

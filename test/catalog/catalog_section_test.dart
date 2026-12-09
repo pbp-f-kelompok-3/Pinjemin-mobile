@@ -2,11 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:pinjemin_mobile/catalog/catalog_api.dart';
+import 'package:pinjemin_mobile/catalog/catalog_detail.dart';
 import 'package:pinjemin_mobile/catalog/catalog_section.dart';
+import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
+import 'package:pinjemin_mobile/services/route_service.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
@@ -22,6 +27,7 @@ Future<void> showCatalog(
   GlobalKey<CatalogSectionState>? key,
   Future<void> Function(BuildContext)? login,
   bool authenticated = false,
+  bool enableWebPickupFallback = false,
   TextScaler? textScaler,
 }) async {
   final client = MockClient((request) {
@@ -31,7 +37,11 @@ Future<void> showCatalog(
   });
   addTearDown(client.close);
   mockStoredSession(loggedIn: authenticated);
-  final api = CatalogApi(baseUrl: kBaseUrl, client: client);
+  final api = CatalogApi(
+    baseUrl: kBaseUrl,
+    client: client,
+    enableWebPickupFallback: enableWebPickupFallback,
+  );
   await tester.pumpWidget(
     Provider<CookieRequest>(
       create: (_) => FakeCookieRequest(),
@@ -534,4 +544,136 @@ void main() {
     expect(find.text('Kelola di Barang Saya'), findsOneWidget);
     expect(find.text(rentNow), findsNothing);
   });
+
+  testWidgets('detail renders pickup location map and privacy notice', (
+    tester,
+  ) async {
+    await showCatalog(tester, (request) async {
+      return switch (request.url.path) {
+        catalogPath => page([1]),
+        '${catalogPath}1/' => detail(
+          1,
+          overrides: {
+            'area_penjemputan': 'Kutek UI',
+            'lokasi_peta': {
+              'label': 'Kutek UI',
+              'latitude': -6.365,
+              'longitude': 106.825,
+              'is_approximate': true,
+            },
+          },
+        ),
+        _ => throw StateError('Unexpected request: ${request.url}'),
+      };
+    });
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Barang 1');
+
+    expect(find.text('Titik Lokasi Penjemputan'), findsOneWidget);
+    expect(find.byType(LocationMap), findsOneWidget);
+    expect(
+      find.textContaining('Peta menampilkan area perkiraan barang.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'detail falls back to web pickup-detail-data when catalog JSON omits lokasi_peta',
+    (tester) async {
+      await showCatalog(
+        tester,
+        (request) async {
+          return switch (request.url.path) {
+            catalogPath => page([1]),
+            '${catalogPath}1/' => detail(1),
+            '/barang/1/' => http.Response(
+              r'<script id="pickup-detail-data" type="application/json">'
+              r'{"label":"SR Royal Kost \u0026 Kontrakan","latitude":-6.3648,"longitude":106.8246,"isApproximate":false}'
+              r'</script>',
+              200,
+            ),
+            _ => throw StateError('Unexpected request: ${request.url}'),
+          };
+        },
+        enableWebPickupFallback: true,
+      );
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Barang 1');
+
+      expect(find.text(missingArea), findsNothing);
+      expect(find.text('SR Royal Kost & Kontrakan'), findsNWidgets(2));
+      expect(find.text('Titik Lokasi Penjemputan'), findsOneWidget);
+      expect(find.byType(LocationMap), findsOneWidget);
+      expect(find.text('Buka di Google Maps'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'detail auto-activates user location and renders shortest path with markers',
+    (tester) async {
+      var locateCalls = 0;
+      final client = MockClient((request) async {
+        return switch (request.url.path) {
+          '${catalogPath}1/' => detail(
+            1,
+            overrides: {
+              'area_penjemputan': 'Kutek UI',
+              'lokasi_peta': {
+                'label': 'Kutek UI',
+                'latitude': -6.3646,
+                'longitude': 106.8235,
+                'is_approximate': true,
+              },
+            },
+          ),
+          _ => throw StateError('Unexpected request: ${request.url}'),
+        };
+      });
+      addTearDown(client.close);
+      final api = CatalogApi(baseUrl: kBaseUrl, client: client);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CatalogDetail(
+            api: api,
+            id: 1,
+            locateUser: () async {
+              locateCalls++;
+              return const LatLng(-6.3645, 106.8286);
+            },
+            loadRoute: (origin, destination) async => ShortestRoute(
+              points: [origin, const LatLng(-6.3624, 106.8245), destination],
+              distanceMeters: 1420,
+              durationSeconds: 300,
+              steps: const [
+                RouteStep(
+                  instruction: 'Mulai perjalanan ke Jl. Lingkar UI',
+                  distanceMeters: 800,
+                ),
+                RouteStep(
+                  instruction: 'Kamu tiba di lokasi barang',
+                  distanceMeters: 620,
+                  isArrival: true,
+                ),
+              ],
+              usedLocalDijkstra: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(locateCalls, 1);
+      expect(find.text('Lokasimu'), findsWidgets);
+      expect(find.text('Lokasi Barang'), findsWidgets);
+      expect(find.text('Rute terpendek'), findsOneWidget);
+      expect(find.byType(PolylineLayer), findsOneWidget);
+      expect(find.text('Jarak 1,4 km'), findsOneWidget);
+      expect(find.text('±5 menit'), findsOneWidget);
+
+      await tapText(tester, 'Lihat petunjuk arah (2 langkah)');
+      expect(find.text('Mulai perjalanan ke Jl. Lingkar UI'), findsOneWidget);
+      expect(find.text('Kamu tiba di lokasi barang'), findsOneWidget);
+    },
+  );
 }
