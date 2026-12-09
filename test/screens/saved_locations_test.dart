@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
+import 'package:pinjemin_mobile/screens/lokasi/pickup_location_form.dart';
 import 'package:pinjemin_mobile/screens/lokasi/saved_locations_page.dart';
 import 'package:pinjemin_mobile/services/location_api.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
@@ -152,5 +153,131 @@ void main() {
 
     expect(find.byType(VerticalDivider), findsOneWidget);
     expect(find.byType(LocationMap), findsOneWidget);
+  });
+
+  testWidgets('falls back to offline cache and shows offline banner when disconnected', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 932));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    var offline = false;
+    final client = MockClient((_) async {
+      if (offline) throw http.ClientException('offline');
+      return http.Response(jsonEncode(locations), 200);
+    });
+    addTearDown(client.close);
+    final api = LocationApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://saved-offline.pinjemin.test',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    // Prime cache while online.
+    final loaded = await api.savedLocations();
+    expect(loaded.length, 2);
+    expect(api.lastLoadedFromCache, isFalse);
+
+    // Switch to offline and open SavedLocationsPage.
+    offline = true;
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        SavedLocationsPage(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+
+    expect(api.lastLoadedFromCache, isTrue);
+    expect(find.text('Kos Kukusan'), findsWidgets);
+    expect(
+      find.textContaining('Menampilkan lokasi tersimpan (offline).'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('supports swipe-to-delete gesture on saved location tiles', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 932));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    var deleteCount = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'DELETE') {
+        deleteCount++;
+        return http.Response(jsonEncode({'deleted': true}), 200);
+      }
+      return http.Response(
+        jsonEncode(deleteCount > 0 ? [locations.first] : locations),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final api = LocationApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://saved-swipe.pinjemin.test',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        SavedLocationsPage(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+
+    final tile = find.byKey(const ValueKey('dismiss-location-2'));
+    await tester.ensureVisible(tile);
+    await tester.drag(tile, const Offset(-320, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus lokasi?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(deleteCount, 1);
+    expect(find.text('Stasiun UI'), findsNothing);
+  });
+
+  testWidgets('PickupLocationForm adapts to tablet and shows live public area from preset', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(960, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final client = MockClient((_) async => http.Response('[]', 200));
+    addTearDown(client.close);
+    final api = LocationApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://pickup-form.pinjemin.test',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        PickupLocationForm(api: api),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+
+    expect(find.text('Detail lokasi'), findsOneWidget);
+    expect(find.text('Titik penjemputan di peta'), findsOneWidget);
+    final fieldsX = tester.getTopLeft(find.text('Detail lokasi')).dx;
+    final mapX = tester.getTopLeft(find.text('Titik penjemputan di peta')).dx;
+    expect(fieldsX, lessThan(mapX));
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Kutek UI'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Area publik: Kutek UI'), findsOneWidget);
   });
 }

@@ -206,6 +206,82 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
                 ),
               );
 
+          Widget offlineBanner() => _api.lastLoadedFromCache
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 16,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Menampilkan lokasi tersimpan (offline). Tarik untuk menyegarkan.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink();
+
+          Widget buildSwipeableTile(PickupLocation location) {
+            final tile = _LocationTile(
+              location: location,
+              selected: location.id == selected.id,
+              onSelect: _deleting
+                  ? null
+                  : () => setState(() => _selectedId = location.id),
+              onEdit: _deleting ? null : () => _openForm(location),
+              onDelete: _deleting ? null : () => _delete(location),
+            );
+            return Dismissible(
+              key: ValueKey('dismiss-location-${location.id}'),
+              direction: _deleting
+                  ? DismissDirection.none
+                  : DismissDirection.endToStart,
+              background: Container(
+                color: colors.error,
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.delete_outline, color: colors.onError),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Hapus',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: colors.onError,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              confirmDismiss: (_) async {
+                await _delete(location);
+                return false;
+              },
+              child: tile,
+            );
+          }
+
           return LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth >= 840) {
@@ -216,6 +292,7 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
                       flex: 5,
                       child: Column(
                         children: [
+                          offlineBanner(),
                           searchField(),
                           Expanded(
                             child: filtered.isEmpty
@@ -230,24 +307,8 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
                                       indent: 56,
                                       endIndent: 20,
                                     ),
-                                    itemBuilder: (context, index) {
-                                      final location = filtered[index];
-                                      return _LocationTile(
-                                        location: location,
-                                        selected: location.id == selected.id,
-                                        onSelect: _deleting
-                                            ? null
-                                            : () => setState(
-                                                () => _selectedId = location.id,
-                                              ),
-                                        onEdit: _deleting
-                                            ? null
-                                            : () => _openForm(location),
-                                        onDelete: _deleting
-                                            ? null
-                                            : () => _delete(location),
-                                      );
-                                    },
+                                    itemBuilder: (context, index) =>
+                                        buildSwipeableTile(filtered[index]),
                                   ),
                           ),
                         ],
@@ -265,32 +326,33 @@ class _SavedLocationsPageState extends State<SavedLocationsPage> {
                 );
               }
 
-              return ListView.separated(
-                padding: const EdgeInsets.only(bottom: 16),
-                itemCount: filtered.length + 2,
-                separatorBuilder: (_, index) => index < 2
-                    ? const SizedBox.shrink()
-                    : const Divider(height: 1, indent: 56, endIndent: 20),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return overviewWidget(showListHeading: true);
-                  }
-                  if (index == 1) {
-                    return searchField();
-                  }
-                  final location = filtered[index - 2];
-                  return _LocationTile(
-                    location: location,
-                    selected: location.id == selected.id,
-                    onSelect: _deleting
-                        ? null
-                        : () {
-                            setState(() => _selectedId = location.id);
-                          },
-                    onEdit: _deleting ? null : () => _openForm(location),
-                    onDelete: _deleting ? null : () => _delete(location),
-                  );
+              return RefreshIndicator(
+                onRefresh: () async {
+                  _reload();
+                  try {
+                    await _locations;
+                  } catch (_) {}
                 },
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  itemCount: filtered.length + 3,
+                  separatorBuilder: (_, index) => index < 3
+                      ? const SizedBox.shrink()
+                      : const Divider(height: 1, indent: 56, endIndent: 20),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return offlineBanner();
+                    }
+                    if (index == 1) {
+                      return overviewWidget(showListHeading: true);
+                    }
+                    if (index == 2) {
+                      return searchField();
+                    }
+                    return buildSwipeableTile(filtered[index - 3]);
+                  },
+                ),
               );
             },
           );
