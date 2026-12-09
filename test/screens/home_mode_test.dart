@@ -12,7 +12,9 @@ import 'package:pinjemin_mobile/routes/app_router.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
 import 'package:pinjemin_mobile/screens/lokasi/nearby_items_section.dart';
+import 'package:pinjemin_mobile/models/transaction.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
+import 'package:pinjemin_mobile/screens/transaksi/transaction_detail_page.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
 import 'package:pinjemin_mobile/services/device_location.dart';
 import 'package:pinjemin_mobile/services/location_api.dart';
@@ -326,5 +328,43 @@ void main() {
     expect(find.text('Detail barang'), findsOneWidget);
     expect(find.text('Tripod Mini'), findsOneWidget);
     expect(find.text('Kutek UI'), findsOneWidget);
+  });
+
+  testWidgets('TransactionDetailPage shows role-aware WhatsApp button for confirmed orders', (
+    tester,
+  ) async {
+    final orderJson = {
+      'id': 'order-wa-1',
+      'item_name': 'Kamera Sony',
+      'role': 'owner',
+      'partner_name': 'Budi',
+      'status': 'dikonfirmasi',
+      'stage': 'Berlangsung',
+      'pickup_location': 'Gerbang Kutek',
+      'whatsapp_url': 'https://wa.me/6281234567890?text=Halo',
+      'actions': <String>[],
+    };
+    final client = MockClient((_) async => http.Response(jsonEncode(orderJson), 200));
+    addTearDown(client.close);
+    final api = TransactionApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://wa-detail.pinjemin.test',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        TransactionDetailPage(
+          initial: RentalTransaction.fromJson(orderJson),
+          api: api,
+        ),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(sampleProfile()),
+      ),
+    );
+
+    expect(find.text('Hubungi peminjam via WhatsApp'), findsOneWidget);
   });
 }

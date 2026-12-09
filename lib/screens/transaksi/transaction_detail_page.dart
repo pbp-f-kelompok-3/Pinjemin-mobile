@@ -39,26 +39,43 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
   bool _awaitingPayment = false;
   bool _currentData = false;
   String? _message;
-  Future<CatalogPickupMap?>? _pickupMapFuture;
-  String? _pickupMapOrderId;
-  String? _pickupMapStatus;
+  Future<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})>? _webExtrasFuture;
+  String? _webExtrasOrderId;
+  String? _webExtrasStatus;
 
-  void _ensurePickupMap() {
+  void _ensureWebExtras() {
     if (!_api.supportsWebPickupFallback ||
         _order.normalizedStatus == 'draft') {
-      _pickupMapFuture = null;
+      _webExtrasFuture = null;
       return;
     }
-    if (_pickupMapFuture != null &&
-        _pickupMapOrderId == _order.id &&
-        _pickupMapStatus == _order.normalizedStatus) {
+    if (_webExtrasFuture != null &&
+        _webExtrasOrderId == _order.id &&
+        _webExtrasStatus == _order.normalizedStatus) {
       return;
     }
-    _pickupMapOrderId = _order.id;
-    _pickupMapStatus = _order.normalizedStatus;
-    _pickupMapFuture = _api
-        .pickupRouteMap(_order.id)
-        .catchError((_) => null);
+    _webExtrasOrderId = _order.id;
+    _webExtrasStatus = _order.normalizedStatus;
+    _webExtrasFuture = _api
+        .orderWebExtras(_order.id)
+        .catchError((_) => (pickupMap: null, whatsappUrl: null));
+  }
+
+  String get _whatsappButtonLabel => switch (_order.role) {
+    'borrower' => 'Hubungi pemilik via WhatsApp',
+    'owner' => 'Hubungi peminjam via WhatsApp',
+    _ => 'Hubungi via WhatsApp',
+  };
+
+  Future<void> _openWhatsApp(Uri uri) async {
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('WhatsApp tidak dapat dibuka pada perangkat ini.'),
+        ),
+      );
+    }
   }
 
   bool get _isCurrent => mounted && ModalRoute.of(context)?.isCurrent == true;
@@ -112,7 +129,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
       _order = order;
       _message = order.warning;
       _currentData = true;
-      _ensurePickupMap();
+      _ensureWebExtras();
     });
   }
 
@@ -242,22 +259,66 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
                   ],
                 ),
               ),
-            if (_pickupMapFuture case final future?)
-              FutureBuilder<CatalogPickupMap?>(
+            if (_webExtrasFuture case final future?)
+              FutureBuilder<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})>(
                 future: future,
                 builder: (context, snapshot) {
-                  final pickupMap = snapshot.data;
-                  if (pickupMap == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 16),
-                    child: PickupRouteCard(
-                      pickupMap: pickupMap,
-                      title: 'Rute Lokasi Penjemputan',
-                      areaTitle: _order.pickupLocation ?? pickupMap.label,
-                      autoActivateLocation: _api.supportsAutoLocation,
-                    ),
+                  final pickupMap = snapshot.data?.pickupMap;
+                  final whatsappUri =
+                      _order.whatsappUrl ?? snapshot.data?.whatsappUrl;
+                  if (pickupMap == null && whatsappUri == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (pickupMap != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 12),
+                          child: PickupRouteCard(
+                            pickupMap: pickupMap,
+                            title: 'Rute Lokasi Penjemputan',
+                            areaTitle: _order.pickupLocation ?? pickupMap.label,
+                            autoActivateLocation: _api.supportsAutoLocation,
+                          ),
+                        ),
+                      if (whatsappUri != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF25D366),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () => _openWhatsApp(whatsappUri),
+                            icon: const Icon(Icons.chat_outlined, size: 20),
+                            label: Text(_whatsappButtonLabel),
+                          ),
+                        ),
+                    ],
                   );
                 },
+              )
+            else if (_order.whatsappUrl case final whatsappUri?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF25D366),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => _openWhatsApp(whatsappUri),
+                  icon: const Icon(Icons.chat_outlined, size: 20),
+                  label: Text(_whatsappButtonLabel),
+                ),
               ),
             if (_message case final message?) Text(message),
             if (_busy) const LinearProgressIndicator(),

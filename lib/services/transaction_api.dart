@@ -53,10 +53,15 @@ class TransactionApi {
 
   Future<RentalTransaction> detail(String id) => _order('GET', _path(id));
 
-  /// Membaca koordinat titik temu lengkap (`order-pickup-data`) dari halaman
-  /// detail transaksi web `/transaksi/<id>/` untuk pemilik & peminjam terkait.
-  Future<CatalogPickupMap?> pickupRouteMap(String id) async {
-    if (!supportsWebPickupFallback) return null;
+  /// Membaca koordinat titik temu lengkap (`order-pickup-data`) dan tautan
+  /// WhatsApp (`https://wa.me/...`) dari halaman detail transaksi web
+  /// `/transaksi/<id>/` untuk pemilik & peminjam terkait.
+  Future<({CatalogPickupMap? pickupMap, Uri? whatsappUrl})> orderWebExtras(
+    String id,
+  ) async {
+    if (!supportsWebPickupFallback) {
+      return (pickupMap: null, whatsappUrl: null);
+    }
     final uri = Uri.parse(baseUrl).resolve(
       '/transaksi/${Uri.encodeComponent(id)}/',
     );
@@ -72,7 +77,7 @@ class TransactionApi {
           .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
         response.stream.listen(null).cancel().ignore();
-        return null;
+        return (pickupMap: null, whatsappUrl: null);
       }
       final bytes = BytesBuilder(copy: false);
       const limit = 2 * 1024 * 1024;
@@ -85,11 +90,17 @@ class TransactionApi {
           })
           .timeout(const Duration(seconds: 15));
       final html = utf8.decode(bytes.takeBytes(), allowMalformed: true);
-      return CatalogPickupMap.fromOrderHtml(html);
+      return (
+        pickupMap: CatalogPickupMap.fromOrderHtml(html),
+        whatsappUrl: extractWhatsAppUriFromHtml(html),
+      );
     } on Exception {
-      return null;
+      return (pickupMap: null, whatsappUrl: null);
     }
   }
+
+  Future<CatalogPickupMap?> pickupRouteMap(String id) async =>
+      (await orderWebExtras(id)).pickupMap;
 
   Future<RentalTransaction> createDraft({
     required int itemId,

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:pinjemin_mobile/catalog/catalog_models.dart';
+import 'package:pinjemin_mobile/models/transaction.dart';
 import 'package:pinjemin_mobile/services/public_area.dart';
 import 'package:pinjemin_mobile/services/route_service.dart';
 
@@ -187,5 +188,19 @@ void main() {
     expect(parsed!.label, 'Gerbang Kutek');
     expect(parsed.point, const LatLng(-6.3646, 106.8235));
     expect(parsed.isApproximate, isFalse);
+  });
+
+  test('extractWhatsAppUriFromHtml and parseWhatsAppUri allow only https wa.me links', () {
+    const html =
+        '<a href="https://wa.me/6281234567890?text=Halo%20UI&amp;foo=1">Hubungi</a>';
+    final extracted = extractWhatsAppUriFromHtml(html);
+    expect(extracted, isNotNull);
+    expect(extracted!.host, 'wa.me');
+    expect(extracted.path, '/6281234567890');
+    expect(extracted.queryParameters['text'], 'Halo UI');
+
+    expect(parseWhatsAppUri('http://wa.me/6281234567890'), isNull);
+    expect(parseWhatsAppUri('https://evil.example/6281234567890'), isNull);
+    expect(parseWhatsAppUri('javascript:alert(1)'), isNull);
   });
 }

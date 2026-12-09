@@ -9,6 +9,7 @@ class RentalTransaction {
     this.endDate,
     this.total,
     this.pickupLocation,
+    this.whatsappUrl,
     this.partnerName,
     this.role,
     this.stage,
@@ -75,6 +76,9 @@ class RentalTransaction {
             ]) ??
             _asMap(json['pickup'])?['label'],
       ),
+      whatsappUrl: parseWhatsAppUri(
+        _first(json, ['whatsapp_url', 'wa_link', 'whatsapp_link']),
+      ),
       partnerName: partner == null ? null : '$partner',
       role: _stringOrNull(json['role']),
       stage: _stringOrNull(json['stage']),
@@ -101,6 +105,7 @@ class RentalTransaction {
   final DateTime? endDate;
   final num? total;
   final String? pickupLocation;
+  final Uri? whatsappUrl;
   final String? partnerName;
   final String? role;
   final String? stage;
@@ -188,4 +193,30 @@ String _normalize(String value) {
     'ditolak' || 'rejected' => 'rejected',
     _ => status,
   };
+}
+
+Uri? parseWhatsAppUri(Object? value) {
+  if (value is! String) return null;
+  final trimmed = value.trim().replaceAll('&amp;', '&');
+  if (trimmed.isEmpty) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.toLowerCase() != 'wa.me' ||
+      uri.userInfo.isNotEmpty ||
+      uri.pathSegments.isEmpty) {
+    return null;
+  }
+  return uri;
+}
+
+final _waHrefPattern = RegExp(
+  r'''href=["'](https://wa\.me/[^"'\s]+)["']''',
+  caseSensitive: false,
+);
+
+Uri? extractWhatsAppUriFromHtml(String html) {
+  final match = _waHrefPattern.firstMatch(html);
+  if (match == null) return null;
+  return parseWhatsAppUri(match.group(1));
 }
