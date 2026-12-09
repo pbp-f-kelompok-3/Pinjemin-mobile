@@ -318,7 +318,7 @@ class _CatalogDetailState extends State<CatalogDetail> {
                           fallbackArea: item.areaPenjemputan,
                           autoActivateLocation:
                               widget.locateUser != null ||
-                              widget.api.supportsWebPickupFallback,
+                              widget.api.supportsAutoLocation,
                           locateUser: widget.locateUser,
                           loadRoute: widget.loadRoute,
                         ),
