@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:pinjemin_mobile/catalog/catalog_api.dart';
 import 'package:pinjemin_mobile/catalog/catalog_detail.dart';
 import 'package:pinjemin_mobile/catalog/catalog_section.dart';
+import 'package:pinjemin_mobile/main.dart' show PinjeminColors, PinjeminTheme;
 import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
 import 'package:pinjemin_mobile/services/route_service.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
@@ -18,7 +19,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fakes.dart'
-    show FakeCookieRequest, mockStoredSession, sampleProfile;
+    show FakeCookieRequest, mockStoredSession, sampleProfile, setUpTestEnvironment;
 import 'fixtures.dart';
 
 Future<void> showCatalog(
@@ -29,6 +30,7 @@ Future<void> showCatalog(
   bool authenticated = false,
   bool enableWebPickupFallback = false,
   TextScaler? textScaler,
+  ThemeData? theme,
 }) async {
   final client = MockClient((request) {
     expect(request.method, 'GET');
@@ -52,6 +54,7 @@ Future<void> showCatalog(
           return session;
         },
         child: MaterialApp(
+          theme: theme,
           builder: textScaler == null
               ? null
               : (context, child) => MediaQuery(
@@ -118,6 +121,8 @@ void expectNoLoginCta() {
 }
 
 void main() {
+  setUpAll(setUpTestEnvironment);
+
   testWidgets('only builds a bounded slice; fetches next page on demand', (
     tester,
   ) async {
@@ -234,6 +239,41 @@ void main() {
     expect(find.textContaining('Pemilik:'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('card metadata has a clear hierarchy in ${brightness.name}', (
+      tester,
+    ) async {
+      final theme = brightness == Brightness.dark
+          ? PinjeminTheme.buildDark()
+          : PinjeminTheme.build();
+      final brand = theme.extension<PinjeminColors>()!;
+      await showCatalog(
+        tester,
+        (_) async => page(
+          [1],
+          overrides: {
+            1: {'pemilik_nama_singkat': 'Ayu Putri L.'},
+          },
+        ),
+        theme: theme,
+      );
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(find.text('Barang 1'));
+      final owner = tester.widget<Text>(find.text('Pemilik: Ayu Putri L.'));
+      final name = (owner.textSpan! as TextSpan).children!.single as TextSpan;
+      final description = tester.widget<Text>(find.text('Ringkasan'));
+      final area = tester.widget<Text>(find.text(missingArea));
+      expect(name.style!.color, theme.colorScheme.onSurface);
+      expect(name.style!.fontWeight, FontWeight.w600);
+      expect(description.style!.color, brand.warmText);
+      expect(area.style!.color, brand.mutedText);
+      expect(title.style!.fontSize, greaterThan(description.style!.fontSize!));
+      expect(description.style!.fontSize, greaterThan(owner.style!.fontSize!));
+      expect(owner.style!.fontSize, greaterThan(area.style!.fontSize!));
+    });
+  }
 
   testWidgets('long and missing areas fit on narrow cards and detail', (
     tester,

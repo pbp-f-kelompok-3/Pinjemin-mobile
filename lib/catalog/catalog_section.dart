@@ -503,16 +503,25 @@ class _CatalogItemCard extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           item.nama,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: theme.textTheme.titleLarge,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         if (item.pemilikNamaSingkat case final name?) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            'Pemilik: $name',
+                          const SizedBox(height: 4),
+                          Text.rich(
+                            TextSpan(
+                              text: 'Pemilik: ',
+                              children: [
+                                TextSpan(
+                                  text: name,
+                                  style: TextStyle(
+                                    color: colors.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -521,13 +530,13 @@ class _CatalogItemCard extends StatelessWidget {
                           ),
                         ],
                         if (item.ringkasan.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 6),
                           Text(
                             item.ringkasan,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: brand.mutedText,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: brand.warmText,
                             ),
                           ),
                         ],
@@ -545,7 +554,7 @@ class _CatalogItemCard extends StatelessWidget {
                                 item.areaLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
+                                style: theme.textTheme.labelSmall?.copyWith(
                                   color: brand.mutedText,
                                 ),
                               ),
@@ -679,9 +688,60 @@ class _CatalogFilterDialogState extends State<_CatalogFilterDialog> {
     );
   }
 
+  Widget _sectionTitle(BuildContext context, String title) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Filter & urutan katalog'),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 24);
+      const padding = EdgeInsets.fromLTRB(20, 20, 20, 16);
+      final contentWidth =
+          (constraints.maxWidth - inset.horizontal - padding.horizontal)
+              .clamp(0.0, 360.0)
+              .toDouble();
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      return _buildDialog(
+        context,
+        inset,
+        padding,
+        contentWidth >= 300 * textScale,
+      );
+    },
+  );
+
+  Widget _buildDialog(
+    BuildContext context,
+    EdgeInsets inset,
+    EdgeInsets padding,
+    bool priceFieldsInRow,
+  ) => AlertDialog(
+    insetPadding: inset,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+    contentPadding: padding,
+    actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+    title: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('Filter & urutan katalog'),
+        const SizedBox(height: 4),
+        Text(
+          'Persempit hasil sesuai kebutuhanmu.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ),
     scrollable: true,
     content: Form(
       key: _form,
@@ -691,6 +751,8 @@ class _CatalogFilterDialogState extends State<_CatalogFilterDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _sectionTitle(context, 'Kategori barang'),
+            const SizedBox(height: 10),
             FutureBuilder<List<CatalogCategory>>(
               future: _categories,
               builder: (context, snapshot) {
@@ -746,6 +808,9 @@ class _CatalogFilterDialogState extends State<_CatalogFilterDialog> {
                 );
               },
             ),
+            const SizedBox(height: 20),
+            _sectionTitle(context, 'Harga'),
+            const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               key: const ValueKey('catalog-price-type'),
               initialValue: _priceType?.value ?? '',
@@ -760,33 +825,58 @@ class _CatalogFilterDialogState extends State<_CatalogFilterDialog> {
                   .where((type) => type.value == value)
                   .firstOrNull,
             ),
-            TextFormField(
-              key: const ValueKey('catalog-min-price'),
-              controller: _minPrice,
-              keyboardType: TextInputType.number,
-              validator: _validatePrice,
-              decoration: const InputDecoration(
-                labelText: 'Harga minimum (Rp)',
-              ),
-            ),
-            TextFormField(
-              key: const ValueKey('catalog-max-price'),
-              controller: _maxPrice,
-              keyboardType: TextInputType.number,
-              validator: (input) {
-                final error = _validatePrice(input);
-                if (error != null) return error;
-                final min = _readPrice(_minPrice.text);
-                final max = _readPrice(input);
-                if (min != null && max != null && min > max) {
-                  return 'Harga maksimum di bawah minimum.';
+            const SizedBox(height: 12),
+            Builder(
+              builder: (context) {
+                final minPrice = TextFormField(
+                  key: const ValueKey('catalog-min-price'),
+                  controller: _minPrice,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  validator: _validatePrice,
+                  decoration: const InputDecoration(
+                    labelText: 'Minimum (Rp)',
+                    errorMaxLines: 3,
+                  ),
+                );
+                final maxPrice = TextFormField(
+                  key: const ValueKey('catalog-max-price'),
+                  controller: _maxPrice,
+                  keyboardType: TextInputType.number,
+                  validator: (input) {
+                    final error = _validatePrice(input);
+                    if (error != null) return error;
+                    final min = _readPrice(_minPrice.text);
+                    final max = _readPrice(input);
+                    if (min != null && max != null && min > max) {
+                      return 'Harga maksimum di bawah minimum.';
+                    }
+                    return null;
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Maksimum (Rp)',
+                    errorMaxLines: 3,
+                  ),
+                );
+                if (priceFieldsInRow) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: minPrice),
+                      const SizedBox(width: 12),
+                      Expanded(child: maxPrice),
+                    ],
+                  );
                 }
-                return null;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [minPrice, const SizedBox(height: 12), maxPrice],
+                );
               },
-              decoration: const InputDecoration(
-                labelText: 'Harga maksimum (Rp)',
-              ),
             ),
+            const SizedBox(height: 20),
+            _sectionTitle(context, 'Urutan hasil'),
+            const SizedBox(height: 10),
             DropdownButtonFormField<CatalogSort>(
               key: const ValueKey('catalog-sort'),
               initialValue: _sort,

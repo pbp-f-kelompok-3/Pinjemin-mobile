@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pinjemin_mobile/catalog/catalog_api.dart';
 import 'package:pinjemin_mobile/catalog/catalog_section.dart';
+import 'package:pinjemin_mobile/main.dart' show PinjeminTheme;
 
+import '../helpers/fakes.dart' show setUpTestEnvironment;
 import 'fixtures.dart';
 
 const categoriesPath = '${catalogPath}kategori/';
@@ -29,14 +31,24 @@ Future<void> _showCatalog(
   WidgetTester tester,
   Future<http.Response> Function(http.Request) handler, {
   GlobalKey<CatalogSectionState>? key,
+  Size size = const Size(800, 1000),
+  ThemeData? theme,
+  TextScaler? textScaler,
 }) async {
-  await tester.binding.setSurfaceSize(const Size(800, 1000));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final client = MockClient(handler);
   addTearDown(client.close);
   final api = CatalogApi(baseUrl: origin, client: client);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
+      builder: textScaler == null
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
+            ),
       home: Scaffold(
         body: ListView(
           children: [CatalogSection(key: key, api: api)],
@@ -61,6 +73,45 @@ Future<void> _choose(WidgetTester tester, String field, String label) async {
 }
 
 void main() {
+  setUpAll(setUpTestEnvironment);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('filter layout adapts in ${brightness.name} mode', (
+      tester,
+    ) async {
+      final narrow = brightness == Brightness.dark;
+      final requests = <Map<String, String>>[];
+      await _showCatalog(
+        tester,
+        (request) async {
+          if (request.url.path == categoriesPath) return _categories();
+          requests.add(request.url.queryParameters);
+          return page([1]);
+        },
+        size: narrow ? const Size(320, 640) : const Size(800, 1000),
+        theme: narrow ? PinjeminTheme.buildDark() : PinjeminTheme.build(),
+        textScaler: narrow ? const TextScaler.linear(1.5) : null,
+      );
+      await _tap(tester, find.text('Filter & urutan'));
+
+      expect(find.text('Kategori barang'), findsOneWidget);
+      expect(find.text('Harga'), findsOneWidget);
+      expect(find.text('Urutan hasil'), findsOneWidget);
+      final min = tester.getRect(_field('min-price'));
+      final max = tester.getRect(_field('max-price'));
+      if (narrow) {
+        expect(max.top, greaterThan(min.bottom));
+      } else {
+        expect(max.top, min.top);
+        expect(max.left, greaterThan(min.right));
+      }
+      expect(find.text('Terapkan').hitTestable(), findsOneWidget);
+      await _tap(tester, find.text('Batal'));
+      expect(requests, [<String, String>{}]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'applies all filters, preserves them across pagination and refresh, and resets',
     (tester) async {
