@@ -24,10 +24,14 @@ class CatalogFiltersUnavailable extends CatalogException {
 }
 
 class CatalogApi {
-  CatalogApi({String? baseUrl, http.Client? client})
-    : _origin = Uri.parse(baseUrl ?? _defaultBaseUrl),
-      _client = client ?? http.Client(),
-      _ownsClient = client == null;
+  CatalogApi({
+    String? baseUrl,
+    http.Client? client,
+    bool? enableWebPickupFallback,
+  }) : _origin = Uri.parse(baseUrl ?? _defaultBaseUrl),
+       _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       supportsWebPickupFallback = enableWebPickupFallback ?? client == null;
 
   static String get _defaultBaseUrl {
     const configured = String.fromEnvironment('PINJEMIN_CATALOG_BASE_URL');
@@ -51,6 +55,7 @@ class CatalogApi {
   final Uri _origin;
   final http.Client _client;
   final bool _ownsClient;
+  final bool supportsWebPickupFallback;
 
   Uri get origin => _origin;
 
@@ -138,6 +143,45 @@ class CatalogApi {
       detail: true,
     ),
   );
+
+  /// Fallback untuk membaca titik peta (`pickup-detail-data`) dari halaman
+  /// detail web `/barang/<id>/` ketika endpoint JSON publik belum menyediakan
+  /// koordinat atau label lokasi penjemputan.
+  Future<CatalogPickupMap?> pickupMap(int id, {CookieRequest? session}) async {
+    if (!supportsWebPickupFallback) return null;
+    final uri = _origin.resolve('/barang/$id/');
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers['Accept'] = 'text/html';
+    if (session != null &&
+        !kIsWeb &&
+        _origin.origin == Uri.parse(kBaseUrl).origin) {
+      await session.init();
+      final cookie = session.headers['cookie'];
+      if (cookie != null) request.headers['Cookie'] = cookie;
+    }
+    try {
+      final response = await _client.send(request).timeout(_timeout);
+      if (response.statusCode != 200) {
+        response.stream.listen(null).cancel().ignore();
+        return null;
+      }
+      final bytes = BytesBuilder(copy: false);
+      const limit = 2 * 1024 * 1024;
+      await response.stream
+          .forEach((chunk) {
+            if (bytes.length + chunk.length > limit) {
+              throw const FormatException('html too large');
+            }
+            bytes.add(chunk);
+          })
+          .timeout(_timeout);
+      final html = utf8.decode(bytes.takeBytes(), allowMalformed: true);
+      return CatalogPickupMap.fromDetailHtml(html);
+    } on Exception {
+      return null;
+    }
+  }
 
   Future<T> _json<T>(
     Uri uri,

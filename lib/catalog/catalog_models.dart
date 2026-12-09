@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:latlong2/latlong.dart';
+
 Uri? catalogPhotoUri(Object? value, Uri origin) {
   if (value is! String || value.trim().isEmpty) return null;
   final ref = Uri.tryParse(value.trim());
@@ -137,6 +141,58 @@ Uri? _ownerPhotoUri(Object? value, Uri origin) {
   return catalogPhotoUri(value, origin);
 }
 
+class CatalogPickupMap {
+  const CatalogPickupMap._({
+    this.label,
+    required this.point,
+    required this.isApproximate,
+  });
+
+  static final _scriptPattern = RegExp(
+    r'''<script\b[^>]*\bid=["']pickup-detail-data["'][^>]*>([\s\S]*?)</script>''',
+    caseSensitive: false,
+  );
+
+  final String? label;
+  final LatLng point;
+  final bool isApproximate;
+
+  static CatalogPickupMap? fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final lat = value['latitude'];
+    final lng = value['longitude'];
+    if (lat is! num || lng is! num || !lat.isFinite || !lng.isFinite) {
+      return null;
+    }
+    final latitude = lat.toDouble();
+    final longitude = lng.toDouble();
+    if (latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      return null;
+    }
+    final approx = value['is_approximate'] ?? value['isApproximate'];
+    return CatalogPickupMap._(
+      label: _nonBlank(value['label']),
+      point: LatLng(latitude, longitude),
+      isApproximate: approx is bool ? approx : true,
+    );
+  }
+
+  static CatalogPickupMap? fromDetailHtml(String html) {
+    final match = _scriptPattern.firstMatch(html);
+    if (match == null) return null;
+    final raw = match.group(1)?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return fromJson(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
 String? _nonBlank(Object? value) =>
     value is String && value.trim().isNotEmpty ? value.trim() : null;
 
@@ -164,6 +220,9 @@ class CatalogItem {
        pemilik = detail
            ? CatalogOwnerSummary.fromJson(data['pemilik'], origin)
            : null,
+       lokasiPeta = detail
+           ? CatalogPickupMap.fromJson(data['lokasi_peta'])
+           : null,
        foto = catalogPhotoUri(data['foto_url'], origin),
        ketersediaan = switch (data['ketersediaan']) {
          'tersedia' => CatalogAvailability.tersedia,
@@ -183,6 +242,7 @@ class CatalogItem {
   final String? pemilikNamaSingkat;
   final String? pemilikNama;
   final CatalogOwnerSummary? pemilik;
+  final CatalogPickupMap? lokasiPeta;
   final Uri? foto;
   final CatalogAvailability ketersediaan;
 
