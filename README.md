@@ -179,10 +179,12 @@ Jalankan `flutter test`, lalu `flutter build apk --release`. Flutter menulis APK
 
 Untuk demo, gunakan dua akun. Ajukan pesanan gratis dari APK, cari UUID pesanan yang sama pada daftar pesanan masuk di PWS, lalu uji penerimaan dan pengembalian. Untuk sewa, gunakan Midtrans Sandbox dan periksa hasil pembayaran dari detail pesanan. Build APK terhubung ke PWS kelompok setelah API transaksi dideploy.
 
-## Tautan
+## Tautan Penting
 
-- [Aplikasi Web & Backend PWS Pinjemin](https://roisul-umam-pinjemin.pws.cs.ui.ac.id)
-- [Dokumentasi REST API — Swagger UI](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/docs/) & [ReDoc](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/redoc/)
-- [Video promosi Pinjemin di YouTube](https://youtu.be/aixCYinVSMU)
-- [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
-- [Unduh APK Pinjemin Terbaru](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases/latest/download/pinjemin-android.apk) atau lihat seluruh versi di [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases).
+| Kategori | Tautan |
+| --- | --- |
+| **Aplikasi Web & Backend (PWS)** | [roisul-umam-pinjemin.pws.cs.ui.ac.id](https://roisul-umam-pinjemin.pws.cs.ui.ac.id) |
+| **Install APK via Bitrise** | [Halaman Instalasi Publik Bitrise (APK v1.1.0)](https://app.bitrise.io/app/72b55dea-f5bb-46f8-b972-8fc6c1cc9bf1/installable-artifacts/4d9691e0ea3fea11/public-install-page/f0717d075141d6673353b6c9656ff652) |
+| **GitHub Actions & Releases** | [GitHub Actions (CI/CD APK)](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/actions) · [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases) |
+| **Video Promosi** | [YouTube — Pinjemin Mobile](https://youtu.be/aixCYinVSMU) |
+| **Desain UI/UX** | [Figma — Design System & Mockup Pinjemin](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0) |
