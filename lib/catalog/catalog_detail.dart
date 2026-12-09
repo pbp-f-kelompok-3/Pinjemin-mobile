@@ -275,10 +275,8 @@ class _CatalogDetailState extends State<CatalogDetail> {
                     _pickupMap != null &&
                     pickupMap == null &&
                     pickupSnapshot.connectionState != ConnectionState.done;
-                final displayArea =
-                    pickupMap?.label ??
-                    item.areaPenjemputan ??
-                    'Area belum tersedia';
+                final publicArea = item.areaPenjemputan ?? item.lokasiPeta?.label;
+                final displayArea = publicArea ?? 'Area belum tersedia';
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
@@ -315,7 +313,7 @@ class _CatalogDetailState extends State<CatalogDetail> {
                         const SizedBox(height: 20),
                         _CatalogLocationCard(
                           pickupMap: pickupMap,
-                          fallbackArea: item.areaPenjemputan,
+                          publicArea: publicArea,
                           autoActivateLocation:
                               widget.locateUser != null ||
                               widget.api.supportsAutoLocation,
@@ -509,14 +507,14 @@ class _CatalogLocationLoadingCard extends StatelessWidget {
 class _CatalogLocationCard extends StatefulWidget {
   const _CatalogLocationCard({
     required this.pickupMap,
-    this.fallbackArea,
+    this.publicArea,
     required this.autoActivateLocation,
     this.locateUser,
     this.loadRoute,
   });
 
   final CatalogPickupMap pickupMap;
-  final String? fallbackArea;
+  final String? publicArea;
   final bool autoActivateLocation;
   final Future<LatLng> Function()? locateUser;
   final Future<ShortestRoute> Function(LatLng origin, LatLng destination)?
@@ -650,8 +648,7 @@ class _CatalogLocationCardState extends State<_CatalogLocationCard> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final pickupMap = widget.pickupMap;
-    final areaName =
-        pickupMap.label ?? widget.fallbackArea ?? 'Area perkiraan penjemputan';
+    final areaName = widget.publicArea ?? 'Area perkiraan penjemputan';
     final route = _route;
 
     return Card(
