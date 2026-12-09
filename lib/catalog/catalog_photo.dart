@@ -10,11 +10,19 @@ class CatalogPhoto extends StatefulWidget {
     required this.api,
     required this.uri,
     required this.large,
-  });
+  }) : avatarFallback = null;
+
+  const CatalogPhoto.avatar({
+    super.key,
+    required this.api,
+    required this.uri,
+    required Widget this.avatarFallback,
+  }) : large = false;
 
   final CatalogApi api;
   final Uri? uri;
   final bool large;
+  final Widget? avatarFallback;
 
   @override
   State<CatalogPhoto> createState() => _CatalogPhotoState();
@@ -42,15 +50,16 @@ class _CatalogPhotoState extends State<CatalogPhoto> {
 
   @override
   Widget build(BuildContext context) {
+    final avatar = widget.avatarFallback;
     final placeholder = ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Center(child: Icon(Icons.image_outlined)),
+      child: Center(child: avatar ?? const Icon(Icons.image_outlined)),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(avatar != null ? 24 : 12),
       child: SizedBox(
-        width: widget.large ? double.infinity : 72,
-        height: widget.large ? 220 : 80,
+        width: avatar != null ? 48 : (widget.large ? double.infinity : 72),
+        height: avatar != null ? 48 : (widget.large ? 220 : 80),
         child: FutureBuilder<Uint8List>(
           future: _bytes,
           builder: (context, snapshot) {

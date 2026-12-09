@@ -205,6 +205,7 @@ class AuthService {
     String? photoName,
     Uint8List? photoBytes,
     bool removePhoto = false,
+    bool? showPhotoInPublicCatalog,
     http.Client? client,
   }) async {
     await request.init();
@@ -220,6 +221,8 @@ class AuthService {
           'phone': phone,
           'location': location,
           'bio': bio,
+          if (showPhotoInPublicCatalog case final enabled?)
+            'show_photo_in_public_catalog': enabled.toString(),
           if (removePhoto && photoBytes == null) 'remove_photo': 'on',
         });
       if (!kIsWeb) {

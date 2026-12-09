@@ -37,7 +37,10 @@ void main() {
         next: '$origin$catalogPath?page=2',
         count: 2,
         overrides: {
-          1: {'area_penjemputan': 'Kecamatan Sukmajaya, Kota Depok'},
+          1: {
+            'area_penjemputan': 'Kecamatan Sukmajaya, Kota Depok',
+            'pemilik_nama_singkat': '  Ayu Putri L.  ',
+          },
         },
       );
     });
@@ -53,8 +56,10 @@ void main() {
     expect(item.areaPenjemputan, 'Kecamatan Sukmajaya, Kota Depok');
     expect(item.areaLabel, 'Kecamatan Sukmajaya, Kota Depok');
     expect(item.foto, isNull);
+    expect(item.pemilikNamaSingkat, 'Ayu Putri L.');
     final second = await api.list(page: first.next!);
     expect(second.previous, 1);
+    expect(second.results.single.pemilikNamaSingkat, isNull);
     final detail = await api.detail(second.results.single.id);
     expect(detail.deskripsi, 'Detail lengkap');
     expect(detail.areaPenjemputan, 'Kecamatan Beji, Kota Depok');
@@ -67,6 +72,16 @@ void main() {
       '$origin$catalogPath?page=2',
       '$origin${catalogPath}9/',
     ]);
+  });
+
+  test('missing or invalid short owner names are ignored', () {
+    for (final value in [null, '', '  ', 42]) {
+      final item = CatalogItem.fromJson({
+        ...row(1),
+        'pemilik_nama_singkat': value,
+      }, Uri.parse(origin));
+      expect(item.pemilikNamaSingkat, isNull);
+    }
   });
 
   test(
@@ -136,6 +151,88 @@ void main() {
       expect(item.areaPenjemputan, isNull, reason: '$fields');
       expect(item.areaLabel, 'Area belum tersedia', reason: '$fields');
     }
+  });
+
+  group('owner summary', () {
+    const owner = {
+      'nama': '  Ayu SSO  ',
+      'foto_url': '/media/owners/ayu.png',
+      'rating': 4,
+      'jumlah_ulasan': 3,
+    };
+
+    CatalogItem parse(Map<String, Object?> fields, {bool detail = true}) =>
+        CatalogItem.fromJson(
+          {...row(1), 'deskripsi': 'Detail', ...fields},
+          Uri.parse(origin),
+          detail: detail,
+        );
+
+    test('parses public fields on detail only and prefers the new name', () {
+      final fields = {'pemilik_nama': 'Legacy', 'pemilik': owner};
+      final item = parse(fields);
+      expect(item.namaPemilikPublik, 'Ayu SSO');
+      expect(item.pemilik!.foto, Uri.parse('$origin/media/owners/ayu.png'));
+      expect(item.pemilik!.rating, 4.0);
+      expect(item.pemilik!.jumlahUlasan, 3);
+      final listItem = parse(fields, detail: false);
+      expect(listItem.pemilik, isNull);
+      expect(listItem.namaPemilikPublik, isNull);
+    });
+
+    test('keeps a zero count distinct from missing or invalid review data', () {
+      final empty = parse({
+        'pemilik': {...owner, 'rating': null, 'jumlah_ulasan': 0},
+      });
+      expect(empty.pemilik!.jumlahUlasan, 0);
+      expect(empty.pemilik!.rating, isNull);
+
+      for (final value in [null, '0', -1, 1.5]) {
+        final invalid = parse({
+          'pemilik': {...owner, 'rating': '4', 'jumlah_ulasan': value},
+        });
+        expect(invalid.pemilik!.jumlahUlasan, isNull);
+        expect(invalid.pemilik!.rating, isNull);
+      }
+    });
+
+    test('uses legacy or generic name without inventing reviews', () {
+      expect(parse({}).namaPemilikPublik, isNull);
+      for (final value in [null, [], 'bad']) {
+        final item = parse({'pemilik_nama': '  Legacy  ', 'pemilik': value});
+        expect(item.namaPemilikPublik, 'Legacy');
+        expect(item.pemilik, isNull);
+      }
+      final item = parse({
+        'pemilik': {'nama': ' ', 'username': 'private'},
+      });
+      expect(item.namaPemilikPublik, isNull);
+      expect(item.pemilik!.jumlahUlasan, isNull);
+    });
+
+    test('rejects photos that are not plain root-relative paths', () {
+      for (final photo in [
+        null,
+        1,
+        '$origin/media/img.png',
+        '//catalog.example/media/img.png',
+        '/media/img.png#fragment',
+        '/media/img.png?foo=bar',
+        'media/img.png',
+        '/%2Fcatalog.example/media/img.png',
+        '/media/%2e%2e/private.png',
+        '/media/%5cimg.png',
+        '/media/%00img.png',
+        '/media/%not-encoded.png',
+        '/',
+      ]) {
+        final item = parse({
+          'pemilik': {...owner, 'foto_url': photo},
+        });
+        expect(item.pemilik!.foto, isNull, reason: '$photo');
+        expect(item.namaPemilikPublik, 'Ayu SSO');
+      }
+    });
   });
 
   test('blocks non-origin photos and refuses photo redirects', () async {

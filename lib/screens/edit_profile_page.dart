@@ -33,6 +33,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   PickedPhoto? _photo;
   bool _removePhoto = false;
+  bool? _showPhotoInPublicCatalog;
   bool _pickingPhoto = false;
   bool _saving = false;
   String? _photoError;
@@ -46,6 +47,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _phone = TextEditingController(text: widget.profile.phone);
     _location = TextEditingController(text: widget.profile.location);
     _bio = TextEditingController(text: widget.profile.bio);
+    _showPhotoInPublicCatalog = widget.profile.showPhotoInPublicCatalog;
   }
 
   @override
@@ -120,6 +122,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           photoName: _photo?.name,
           photoBytes: _photo?.bytes,
           removePhoto: _removePhoto,
+          showPhotoInPublicCatalog: _showPhotoInPublicCatalog,
         ),
       );
       if (!mounted) return;
@@ -214,6 +217,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ],
               ),
             ),
+            if (_showPhotoInPublicCatalog case final enabled?) ...[
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tampilkan foto profil di katalog publik'),
+                subtitle: const Text(
+                  'Jika diaktifkan, foto profil terlihat pada detail barang aktif '
+                  'meski pengunjung belum masuk. Nama SSO dan ringkasan ulasan '
+                  'tetap terlihat tanpa login meski foto disembunyikan.',
+                ),
+                value: enabled,
+                onChanged: _busy
+                    ? null
+                    : (value) =>
+                          setState(() => _showPhotoInPublicCatalog = value),
+              ),
+            ],
             const SizedBox(height: 24),
             TextFormField(
               controller: _phone,

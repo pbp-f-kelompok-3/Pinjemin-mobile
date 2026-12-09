@@ -81,6 +81,65 @@ enum CatalogAvailability {
   final String label;
 }
 
+class CatalogOwnerSummary {
+  const CatalogOwnerSummary._({
+    this.nama,
+    this.foto,
+    this.rating,
+    this.jumlahUlasan,
+  });
+
+  final String? nama;
+  final Uri? foto;
+  final double? rating;
+  final int? jumlahUlasan;
+
+  static CatalogOwnerSummary? fromJson(Object? value, Uri origin) {
+    if (value is! Map<String, dynamic>) return null;
+    return CatalogOwnerSummary._(
+      nama: _nonBlank(value['nama']),
+      foto: _ownerPhotoUri(value['foto_url'], origin),
+      rating: switch (value['rating']) {
+        final num rating when rating.isFinite && rating >= 1 && rating <= 5 =>
+          rating.toDouble(),
+        _ => null,
+      },
+      jumlahUlasan: switch (value['jumlah_ulasan']) {
+        final int count when count >= 0 => count,
+        _ => null,
+      },
+    );
+  }
+}
+
+Uri? _ownerPhotoUri(Object? value, Uri origin) {
+  if (value is! String ||
+      !value.startsWith('/') ||
+      value.length < 2 ||
+      value.contains('?') ||
+      value.contains('#')) {
+    return null;
+  }
+  final String decoded;
+  try {
+    decoded = Uri.decodeComponent(value);
+  } on FormatException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
+  if (decoded.startsWith('//') ||
+      decoded.contains('\\') ||
+      decoded.codeUnits.any((unit) => unit < 32 || unit == 127) ||
+      decoded.split('/').any((part) => part == '.' || part == '..')) {
+    return null;
+  }
+  return catalogPhotoUri(value, origin);
+}
+
+String? _nonBlank(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
+
 class CatalogItem {
   CatalogItem.fromJson(
     Map<String, dynamic> data,
@@ -98,8 +157,12 @@ class CatalogItem {
          final String area when area.trim().isNotEmpty => area.trim(),
          _ => null,
        },
-       pemilikNama = detail && data['pemilik_nama'] is String
-           ? (data['pemilik_nama'] as String).trim()
+       pemilikNamaSingkat = detail
+           ? null
+           : _nonBlank(data['pemilik_nama_singkat']),
+       pemilikNama = detail ? _nonBlank(data['pemilik_nama']) : null,
+       pemilik = detail
+           ? CatalogOwnerSummary.fromJson(data['pemilik'], origin)
            : null,
        foto = catalogPhotoUri(data['foto_url'], origin),
        ketersediaan = switch (data['ketersediaan']) {
@@ -117,12 +180,13 @@ class CatalogItem {
   final String jenisPenawaran;
   final num tarifPerHari;
   final String? areaPenjemputan;
+  final String? pemilikNamaSingkat;
   final String? pemilikNama;
-
-  String get pemilikLabel =>
-      (pemilikNama ?? '').isEmpty ? 'Pemilik barang' : pemilikNama!;
+  final CatalogOwnerSummary? pemilik;
   final Uri? foto;
   final CatalogAvailability ketersediaan;
+
+  String? get namaPemilikPublik => pemilik?.nama ?? pemilikNama;
 
   String get areaLabel => areaPenjemputan ?? 'Area belum tersedia';
 

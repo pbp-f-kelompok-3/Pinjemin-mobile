@@ -39,6 +39,20 @@ void main() {
       });
     });
 
+    test('the optional catalog photo setting preserves true and false', () {
+      const key = 'show_photo_in_public_catalog';
+      for (final enabled in [true, false]) {
+        final profile = Profile.fromJson(profileJson()..[key] = enabled);
+        expect(profile.showPhotoInPublicCatalog, enabled);
+        expect(profile.toJson()[key], enabled);
+      }
+      for (final json in [profileJson(), profileJson()..[key] = 'false']) {
+        final profile = Profile.fromJson(json);
+        expect(profile.showPhotoInPublicCatalog, isNull);
+        expect(profile.toJson(), isNot(contains(key)));
+      }
+    });
+
     test('fromJson reads the reputation', () {
       final profile = Profile.fromJson(
         profileJson(reputation: {'rating': 4.3, 'review_count': 12, 'done_count': 8}),

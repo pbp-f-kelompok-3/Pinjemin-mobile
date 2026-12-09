@@ -11,20 +11,10 @@ class CatalogActions {
   const CatalogActions({
     required this.isOwner,
     required this.canOpenSchedulePreview,
-    this.profileUri,
   });
 
   final bool isOwner;
   final bool canOpenSchedulePreview;
-  final Uri? profileUri;
-
-  static Uri? profileLink(Object? path) {
-    if (path is! String ||
-        !RegExp(r'^/akun/pengguna/[1-9][0-9]*/$').hasMatch(path)) {
-      return null;
-    }
-    return Uri.parse(kBaseUrl).resolve(path);
-  }
 
   static Future<CatalogActions> load(
     http.Client client,
@@ -62,7 +52,6 @@ class CatalogActions {
         isOwner: owner,
         canOpenSchedulePreview:
             (data['can_open_schedule_preview'] as bool) && !owner,
-        profileUri: profileLink(data['profile_path']),
       );
     } on TimeoutException {
       throw const ApiException(kNetworkErrorMessage);

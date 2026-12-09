@@ -509,6 +509,17 @@ class _CatalogItemCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (item.pemilikNamaSingkat case final name?) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Pemilik: $name',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: brand.mutedText,
+                            ),
+                          ),
+                        ],
                         if (item.ringkasan.isNotEmpty) ...[
                           const SizedBox(height: 3),
                           Text(

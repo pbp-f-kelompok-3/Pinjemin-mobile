@@ -97,7 +97,7 @@ http.Response actionResponse({bool owner = false}) => http.Response(
   jsonEncode({
     'is_owner': owner,
     'can_open_schedule_preview': !owner,
-    'profile_path': null,
+    'profile_path': '/akun/pengguna/7/',
   }),
   200,
 );
@@ -193,6 +193,38 @@ void main() {
     },
   );
 
+  testWidgets('short owner name fits a narrow card and is optional', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const name = 'Ayu Putri L. M. P. R. S. T. U. V. W. Y. Z.';
+    await showCatalog(
+      tester,
+      (_) async => page(
+        [1, 2],
+        overrides: {
+          1: {'pemilik_nama_singkat': name},
+        },
+      ),
+      textScaler: const TextScaler.linear(1.5),
+    );
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const ValueKey(1));
+    final label = find.descendant(
+      of: card,
+      matching: find.text('Pemilik: $name'),
+    );
+    expect(label, findsOneWidget);
+    expect(
+      tester.getRect(label).right,
+      lessThanOrEqualTo(tester.getRect(card).right),
+    );
+    expect(find.textContaining('Pemilik:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('long and missing areas fit on narrow cards and detail', (
     tester,
   ) async {
@@ -226,6 +258,110 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets(
+    'guest sees owner and protected contact with no photo or reviews',
+    (tester) async {
+      await showCatalog(tester, (req) async {
+        return switch (req.url.path) {
+          catalogPath => page([1]),
+          '${catalogPath}1/' => detail(
+            1,
+            overrides: {
+              'jenis_penawaran': 'gratis',
+              'pemilik': {
+                'nama': 'Ayu SSO',
+                'foto_url': null,
+                'rating': null,
+                'jumlah_ulasan': 0,
+              },
+            },
+          ),
+          _ => throw StateError('Unexpected request: ${req.url}'),
+        };
+      });
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Barang 1');
+
+      expect(find.text('Pemilik Barang'), findsOneWidget);
+      expect(find.text('Ayu SSO'), findsOneWidget);
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text('Belum ada ulasan'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp Terlindungi'), findsOneWidget);
+      expect(find.text(borrowCta), findsOneWidget);
+      expect(find.text('Lihat Profil'), findsNothing);
+    },
+  );
+
+  testWidgets('legacy detail shows the name but review data is unknown', (
+    tester,
+  ) async {
+    await showCatalog(tester, (req) async {
+      return switch (req.url.path) {
+        catalogPath => page([1]),
+        '${catalogPath}1/' => detail(
+          1,
+          overrides: {'pemilik_nama': 'Nama Lama'},
+        ),
+        _ => throw StateError('Unexpected request: ${req.url}'),
+      };
+    });
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Barang 1');
+
+    expect(find.text('Nama Lama'), findsOneWidget);
+    expect(find.text('Ulasan belum tersedia'), findsOneWidget);
+    expect(find.text('Belum ada ulasan'), findsNothing);
+  });
+
+  testWidgets('authenticated owner summary does not wait for item actions', (
+    tester,
+  ) async {
+    final actions = Completer<http.Response>();
+    var photoRequests = 0;
+    await showCatalog(tester, (req) async {
+      if (req.url.path == '/media/owner.png') {
+        photoRequests++;
+        expect(req.headers['cookie'], isNull);
+        expect(req.followRedirects, isFalse);
+        return http.Response('', 404);
+      }
+      return switch (req.url.path) {
+        catalogPath => page([1]),
+        '${catalogPath}1/' => detail(
+          1,
+          overrides: {
+            'pemilik': {
+              'nama': 'Bima SSO',
+              'foto_url': '/media/owner.png',
+              'rating': 4.5,
+              'jumlah_ulasan': 2,
+            },
+          },
+        ),
+        '${catalogPath}1/aksi/' => actions.future,
+        _ => throw StateError('Unexpected request: ${req.url}'),
+      };
+    }, authenticated: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Barang 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Pemilik Barang'), findsOneWidget);
+    expect(find.text('Bima SSO'), findsOneWidget);
+    expect(find.text('Rating 4,5/5 · 2 ulasan'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(photoRequests, 1);
+
+    actions.complete(actionResponse());
+    await tester.pumpAndSettle();
+    expect(find.text(rentNow), findsOneWidget);
+    expect(find.text('Lihat Profil'), findsNothing);
+    expectNoLoginCta();
   });
 
   for (final (offer, cta, succeeds) in [

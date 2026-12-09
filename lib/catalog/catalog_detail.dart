@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../screens/barang/daftar_barang_page.dart';
 import '../screens/login_screen.dart';
+import '../screens/transaksi/checkout_page.dart';
 import '../services/auth_service.dart';
 import '../services/session_provider.dart';
 
@@ -12,7 +12,6 @@ import 'catalog_actions.dart';
 import 'catalog_api.dart';
 import 'catalog_models.dart';
 import 'catalog_photo.dart';
-import '../screens/transaksi/checkout_page.dart';
 
 class CatalogDetail extends StatefulWidget {
   const CatalogDetail({
@@ -67,16 +66,6 @@ class _CatalogDetailState extends State<CatalogDetail> {
     if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  Future<void> _openProfile(Uri uri) async {
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        _notify('Profil web tidak bisa dibuka.');
-      }
-    } on Exception {
-      _notify('Profil web tidak bisa dibuka.');
     }
   }
 
@@ -278,13 +267,7 @@ class _CatalogDetailState extends State<CatalogDetail> {
                         : item.deskripsi!,
                   ),
                   const SizedBox(height: 16),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: const Text('Pemilik Barang'),
-                      subtitle: Text(item.pemilikLabel),
-                    ),
-                  ),
+                  _CatalogOwnerCard(api: widget.api, item: item),
                   const Card(
                     child: ListTile(
                       leading: Icon(Icons.lock_outline),
@@ -341,15 +324,6 @@ class _CatalogDetailState extends State<CatalogDetail> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (actions.profileUri case final uri?) ...[
-                              const Text(
-                                'Profil dibuka di web dan mungkin meminta login di browser.',
-                              ),
-                              OutlinedButton(
-                                onPressed: () => _openProfile(uri),
-                                child: const Text('Lihat Profil'),
-                              ),
-                            ],
                             if (actions.isOwner) ...[
                               const Text('Ini barangmu.'),
                               OutlinedButton(
@@ -381,6 +355,44 @@ class _CatalogDetailState extends State<CatalogDetail> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogOwnerCard extends StatelessWidget {
+  const _CatalogOwnerCard({required this.api, required this.item});
+
+  final CatalogApi api;
+  final CatalogItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final owner = item.pemilik;
+    final name = item.namaPemilikPublik;
+    final rating = owner?.rating?.toStringAsFixed(1).replaceFirst('.', ',');
+    final reviews = switch (owner?.jumlahUlasan) {
+      null => 'Ulasan belum tersedia',
+      0 => 'Belum ada ulasan',
+      final count =>
+        rating == null ? '$count ulasan' : 'Rating $rating/5 · $count ulasan',
+    };
+    return Card(
+      child: ListTile(
+        leading: ExcludeSemantics(
+          child: CatalogPhoto.avatar(
+            api: api,
+            uri: owner?.foto,
+            avatarFallback: name == null
+                ? const Icon(Icons.person_outline)
+                : Text(name.characters.first.toUpperCase()),
+          ),
+        ),
+        title: const Text('Pemilik Barang'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(name ?? 'Pemilik barang'), Text(reviews)],
         ),
       ),
     );
