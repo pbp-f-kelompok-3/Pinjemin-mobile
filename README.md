@@ -185,4 +185,4 @@ Untuk demo, gunakan dua akun. Ajukan pesanan gratis dari APK, cari UUID pesanan 
 - [Dokumentasi REST API — Swagger UI](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/docs/) & [ReDoc](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/redoc/)
 - [Video promosi Pinjemin di YouTube](https://youtu.be/aixCYinVSMU)
 - [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
-- [Unduh APK Pinjemin 1.0.0](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases/download/v1.0.0/pinjemin-android.apk) atau lihat [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases).
+- [Unduh APK Pinjemin Terbaru](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases/latest/download/pinjemin-android.apk) atau lihat seluruh versi di [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases).
