@@ -138,16 +138,24 @@ Dalam proyek ini, tim memanfaatkan asisten AI (Antigravity dan GitHub Copilot) s
 
 ## Menjalankan Aplikasi Secara Lokal
 
-Gunakan Flutter SDK yang menyertakan Dart 3.13.7 atau versi Dart 3.x yang lebih baru, sesuai `pubspec.yaml`. Dari folder repo mobile, sambungkan HP Android atau jalankan emulator, lalu jalankan:
+Gunakan Flutter SDK yang menyertakan Dart 3.13.7 atau versi Dart 3.x yang lebih baru, sesuai `pubspec.yaml`.
+
+> **Penting untuk pengujian penuh (termasuk login SSO UI):** Jalankan aplikasi pada **Android Emulator** atau **HP Android fisik** (jangan melalui target `Chrome` / Flutter Web atau Windows desktop). Alur masuk SSO UI memakai *WebView* native untuk menangkap *callback* tiket CAS dan menyimpan cookie sesi Django ke server PWS; selain itu, fitur GPS lokasi perangkat (`geolocator`), peta rute terpendek, dan unggah foto juga dirancang untuk lingkungan Android.
+
+Dari folder repo mobile, pastikan perangkat atau emulator sudah terdeteksi (`flutter devices`), lalu jalankan:
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-Untuk menguji lokasi saat ini dan pencarian barang terdekat, aktifkan lokasi perangkat dan beri izin saat diminta. Pengujian fitur yang memakai data akun juga memerlukan server Django yang menyediakan rute terkait.
+Catatan saat pengujian di perangkat:
+- **HP Android fisik:** aktifkan *Developer Options* dan *USB Debugging* (mode USB *File Transfer / MTP*) atau gunakan *Wireless Debugging* di Android 11+.
+- **Android Emulator:** untuk menguji fitur **Pilih lokasi**, **Barang di dekatmu**, dan **rute terpendek**, atur koordinat simulasi (misalnya sekitar Kampus UI Depok: `-6.3621, 106.8279`) melalui menu *Extended Controls (`...`) → Location* pada emulator, lalu beri izin lokasi saat aplikasi memintanya.
 
-Jalankan `flutter test` untuk seluruh unit & widget test Flutter (mencakup navigasi, mode gelap/terang, pencarian lokasi *debounced*, *optimistic delete*, serta layout responsif). Di repo Django, jalankan `python manage.py test pinjemin.test_api_infra locations.test_api accounts.test_api` untuk menguji API, dokumentasi OpenAPI, dan *global error handler*.
+Pengujian fitur yang memakai data akun juga memerlukan server Django yang menyediakan rute terkait.
+
+Jalankan `flutter test` untuk seluruh unit & widget test Flutter (mencakup navigasi, mode gelap/terang, pencarian lokasi *debounced*, *swipe-to-delete*, *cache offline*, *optimistic delete*, rute Dijkstra/OSRM, serta layout responsif). Di repo Django, jalankan `python manage.py test pinjemin.test_api_infra locations.test_api accounts.test_api barang` untuk menguji API, dokumentasi OpenAPI, penyimpanan media, dan *global error handler*.
 
 ## Build dan demo Android
 
