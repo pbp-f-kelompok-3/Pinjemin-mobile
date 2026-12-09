@@ -14,6 +14,14 @@ Alurnya dimulai dari masuk dengan SSO UI. Setelah masuk, pengguna bisa melihat d
 | 2506615993 | I Nyoman Yadnya Suta Karmana | Manajemen Lokasi | Lokasi Saya |
 | 2506632910 | Alphard Qodaruddin | Manajemen Transaksi | Transaksi |
 
+### Peran Pengguna & Sumber Data
+- **Peran / Aktor:**
+  1. **Pengunjung (*Guest*):** menelusuri katalog publik, filter/pencarian barang, dan melihat detail barang serta peta area perkiraan tanpa perlu masuk.
+  2. **Peminjam (Mode *Minjem*):** masuk lewat SSO UI, mencari barang di sekitar (radius 1–2 km), mengajukan peminjaman, membayar via Midtrans Sandbox, melihat rute penjemputan, menghubungi pemilik via WhatsApp, serta memberi rating & ulasan setelah selesai.
+  3. **Pemilik Barang (Mode *Minjemin*):** mengelola titik lokasi penjemputan tersimpan, mendaftarkan/mengedit/menghapus barang, memantau pesanan masuk, menghubungi peminjam via WhatsApp, dan mengonfirmasi pengembalian barang.
+  4. **Admin (*Superuser*):** mengelola daftar kategori barang dan moderasi data melalui Django Admin / web.
+- **Sumber Dataset:** data kategori barang dan 5 klaster lokasi awal kampus UI Depok berasal dari *seed* awal Django di repo backend; data profil, barang, lokasi tersimpan, transaksi, dan ulasan berasal dari input nyata pengguna pada database PostgreSQL PWS; sedangkan data peta dasar, *reverse geocoding* wilayah, dan rute jalan terpendek bersumber dari **OpenStreetMap**, **Nominatim**, dan **OSRM**.
+
 ## Alur CRUD Tiap Modul
 
 Setiap tabel menjelaskan data yang ditambah (*Create*), dibaca (*Read*), diubah (*Update*), dan dihapus (*Delete*), beserta siapa yang bisa melakukannya. Kolom ketersediaan menunjukkan apakah operasi tersebut bisa dilakukan di aplikasi mobile atau melalui situs Pinjemin.
@@ -108,7 +116,7 @@ Tabel berikut mencatat rute yang digunakan klien Flutter. API transaksi di Djang
 - **Dual-Mode Dinamis (Minjem ↔ Minjemin):** pergantian mode di Beranda, Profil, maupun Sidebar mengubah prioritas menu navigasi, membuka **Dasbor Minjemin** di Beranda untuk pemilik barang, serta otomatis mengarahkan halaman **Transaksi** ke tab **Pesanan Masuk** atau **Pesanan Saya** sesuai peran aktif.
 - **Mode Gelap & Mode Terang (`ThemeProvider`):** toggle tema di sidebar (`LeftDrawer`) yang tersimpan ke `SharedPreferences`, palet gelap ramah mata (`#111215` background, `#191B20` surface, aksen kuning hangat `#F3D43B`), logo AppBar adaptif (`logo_on_dark.png`), serta filter peta gelap otomatis pada `TileLayer` OpenStreetMap.
 - **Responsif Mobile & Tablet:** tata letak adaptif (`LayoutBuilder`) pada **Beranda** dan **Lokasi Saya** (*master-detail* 2 panel pada layar `>= 840 px`), serta animasi transisi mulus (`AnimatedSize`, `AnimatedSwitcher`).
-- **Offline Cache, Optimistic UI & Debouncing:** `LocationApi` menyimpan cache daftar lokasi tersimpan untuk fallback saat *offline*, penghapusan lokasi di **Lokasi Saya** memakai *optimistic UI update* (langsung diperbarui di layar dan di-rollback bila server gagal), serta pencarian lokasi menggunakan *debounce* 300 ms.
+- **Offline Cache, Optimistic UI & Debouncing:** `LocationApi` menyimpan cache daftar lokasi tersimpan secara persisten (`SharedPreferences`) lengkap dengan banner *offline* saat koneksi terputus, penghapusan lokasi di **Lokasi Saya** memakai *optimistic UI update* (langsung diperbarui di layar dan di-rollback bila server gagal) serta mendukung gestur *swipe-to-delete* (`Dismissible`), pencarian lokasi menggunakan *debounce* 300 ms, dan halaman detail barang/transaksi dilengkapi peta rute terpendek (**OSRM + fallback algoritma Dijkstra**), tombol **Hubungi via WhatsApp**, serta fitur **Rating & Ulasan** setelah transaksi selesai.
 
 ## Pratinjau Aplikasi
 
@@ -116,25 +124,33 @@ Tabel berikut mencatat rute yang digunakan klien Flutter. API transaksi di Djang
 
 ## Transparansi Penggunaan AI & Tinjauan Teknis Tim
 
-Dalam proyek ini, tim memanfaatkan asisten AI (Antigravity dan GitHub Copilot) secara terarah sebagai alat bantu penulisan kode awal, penyusunan skrip Figma (`use_figma`), dan penulisan kerangka pengujian. Seluruh hasil tetap melalui analisis arsitektur, pengujian pada perangkat nyata, serta perbaikan manual oleh tim.
+Dalam pengembangan Pinjemin Mobile, tim tetap memegang penuh rancangan arsitektur, alur bisnis, integrasi modul, serta pengujian pada perangkat Android nyata. Asisten AI digunakan secara selektif sebagai *pair programmer* untuk mempercepat penulisan *boilerplate*, eksplorasi opsi refactoring, penyusunan skrip *mockup* Figma, dan penyusunan kerangka awal *unit/widget test*.
 
-### Strategi Penggunaan AI
-- **Terbatas pada konteks modul spesifik:** setiap *prompt* diarahkan memakai skema data Django, *Design System* Figma, dan konvensi widget yang sudah ada agar konsisten antartim.
-- **Tinjauan kritis sebelum *merge*:** setiap perubahan diuji dengan `flutter test` dan `manage.py test`, serta diperiksa ulang secara visual di perangkat Android sebelum masuk ke `main`.
+### Alat & Model AI yang Digunakan
+| Alat / Platform | Model Spesifik | Peran Terbatas dalam Pengembangan |
+| --- | --- | --- |
+| **Antigravity** | **Neon** & **Carbon** | Membantu iterasi *layout* UI responsif (mobile/tablet), draf integrasi peta OpenStreetMap & rute OSRM/Dijkstra, penyusunan skrip *mockup* Figma (`use_figma`), serta draf awal *widget test*. |
+| **Claude** | **Opus** | Membantu perancangan dan *refactoring* logika modul, audit *edge case* pada alur API/serializer Django–Flutter, serta penyusunan kasus uji. |
+| **GitHub Copilot** | Copilot Code Review & Autocomplete | Membantu *autocomplete* sintaks rutin dan sebagai *AI Review* tambahan pada Pull Request sebelum *peer review* oleh anggota tim. |
+
+### Strategi Prompting & Verifikasi Manual Tim
+- **Konteks terarah dan berbasis spesifikasi tim:** setiap interaksi AI dibatasi pada skema endpoint Django, *Design System* Figma, dan aturan privasi kelompok—bukan *generate* mentah satu fitur utuh.
+- **Validasi berlapis sebelum *merge*:** setiap baris kode yang dibantu AI selalu kami tinjau ulang secara manual, diuji dengan `flutter test` dan `manage.py test`, dicek langsung di HP Android / Emulator (termasuk mode terang & gelap), serta melewati *peer review* sebelum masuk ke branch `main`.
 
 ### Keterbatasan AI yang Ditemukan & Perbaikan Manual Tim
 1. **Desain Awal Terlalu Generik & Placeholder:**
-   - *Masalah:* keluaran awal AI untuk Beranda memakai gradasi dan lingkaran dekoratif generik, sedangkan fitur ganti mode (*Minjem/Minjemin*) awalnya hanya mengganti label teks tanpa mengubah alur pengguna.
+   - *Masalah:* keluaran awal AI untuk Beranda memakai gradasi dan elemen dekoratif generik, sedangkan fitur ganti mode (*Minjem/Minjemin*) awalnya hanya mengganti label teks tanpa mengubah alur pengguna.
    - *Analisis & Perbaikan Tim:* kami merombak Beranda agar memakai palet bersih khas Pinjemin, merancang **Dasbor Minjemin** khusus pemilik barang, dan menghubungkan status mode ke prioritas *drawer* serta tab awal di **Transaksi**.
 2. **Kontras Mode Gelap & Peta Silau:**
-   - *Masalah:* implementasi mode gelap awal masih terasa datar (latar dan kartu sama-sama `#1C1E24`) dan tile OpenStreetMap tampil putih terang di tengah layar gelap.
-   - *Analisis & Perbaikan Tim:* kami memisahkan hierarki latar `#111215` vs kartu `#191B20`, menyesuaikan aksen kuning ke `#F3D43B` agar tidak menyilaukan, dan membungkus `TileLayer` dengan `ColorFilter.matrix` gelap tanpa memengaruhi warna pin maupun lingkaran radius.
-3. **Bug Layout, Breakpoint, dan State Flutter:**
-   - *Overflow di perangkat nyata & test:* overlay kunci peta (`_LockedMapPreview`) sempat memakai tinggi tetap `204 px` hingga memicu *bottom overflow 8 px*; diperbaiki menjadi `ConstrainedBox(minHeight: 204)` dengan `Positioned.fill`. Selain itu, `SimpleAttributionWidget` dan label verifikasi di onboarding sempat *overflow* pada frame awal test sebelum aset font dimuat; tim menggantinya dengan `RichAttributionWidget` dan `Flexible`.
-   - *Breakpoint tablet vs test harness:* breakpoint `720 px` menyebabkan test default Flutter (`800x600`) masuk ke mode 2 kolom dan mematahkan asersi scroll pada `auth_gate_test.dart`; tim menaikkannya ke standar Material 3 *Expanded* (`>= 840 px`).
-   - *State & tipe data:* parameter `radiusMeters` diperbaiki dari `int` menjadi `double` (`_radius * 1000.0`), `DropdownButtonFormField` diberi `ValueKey(_pickupLocation)` agar lokasi baru langsung terpilih otomatis, dan ikon kamera di `ProfileScreen` diganti ke `Container` agar jumlah `CircleAvatar` pada widget test tetap konsisten.
-4. **Sinkronisasi Git & Konflik Merge:**
-   - Konflik penggabungan antara branch `ManajemenLokasi` dan `main` (seperti pembungkusan `privateRequest(...)` pada `pickup_location_form.dart` serta pembersihan perubahan *line-ending* file generated Flutter) diselesaikan dan diverifikasi manual sebelum *Pull Request*.
+   - *Masalah:* implementasi mode gelap awal terasa datar (latar dan kartu sama-sama `#1C1E24`) dan tile OpenStreetMap tampil putih terang di tengah layar gelap.
+   - *Analisis & Perbaikan Tim:* kami memisahkan hierarki latar `#111215` vs kartu `#191B20`, menyesuaikan aksen kuning ke `#F3D43B` agar nyaman di mata, dan membungkus `TileLayer` dengan `ColorFilter.matrix` gelap tanpa mengubah warna pin maupun garis rute.
+3. **Aturan Privasi Lokasi & Perilaku Server PWS:**
+   - *Masalah:* draf awal sempat menampilkan label lokasi tersimpan milik pemilik secara mentah di katalog publik serta belum memperhitungkan filesystem PWS yang *ephemeral* (foto hilang setelah container restart/redeploy).
+   - *Analisis & Perbaikan Tim:* tim menyelaraskan aturan privasi lintas branch agar katalog publik hanya menampilkan nama kawasan umum (*public zone*) tanpa membocorkan nama kost/alamat privat, serta memindahkan penyimpanan media PWS ke PostgreSQL (`DatabaseMediaStorage`).
+4. **Bug Layout, Breakpoint, State Flutter, dan Test Harness:**
+   - *Overflow & widget tree:* overlay kunci peta (`_LockedMapPreview`) sempat memicu *bottom overflow 8 px* (diperbaiki dengan `ConstrainedBox(minHeight: 204)`), `SimpleAttributionWidget` diganti ke `RichAttributionWidget`, dan kartu `NearbyItemsSection` dipindah ke `Material` agar *ink splash* `ListTile` tidak tertutup `DecoratedBox`.
+   - *Breakpoint tablet vs test harness:* breakpoint `720 px` membuat viewport default `flutter test` (`800x600`) masuk ke mode 2 kolom; tim menaikkannya ke standar Material 3 *Expanded* (`>= 840 px`), serta memisahkan perilaku *auto-location* & fallback web agar tidak memicu *timeout* pada `WidgetTester`.
+   - *Sinkronisasi Git & konflik merge:* konflik penggabungan antarbranch (seperti pembungkusan `privateRequest(...)` pada `pickup_location_form.dart` dan sanitasi karakter UTF-8) diselesaikan dan diverifikasi manual sebelum *Pull Request*.
 
 ## Menjalankan Aplikasi Secara Lokal
 
@@ -165,6 +181,8 @@ Untuk demo, gunakan dua akun. Ajukan pesanan gratis dari APK, cari UUID pesanan 
 
 ## Tautan
 
+- [Aplikasi Web & Backend PWS Pinjemin](https://roisul-umam-pinjemin.pws.cs.ui.ac.id)
+- [Dokumentasi REST API — Swagger UI](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/docs/) & [ReDoc](https://roisul-umam-pinjemin.pws.cs.ui.ac.id/api/redoc/)
 - [Video promosi Pinjemin di YouTube](https://youtu.be/aixCYinVSMU)
 - [Acuan desain Pinjemin di Figma](https://www.figma.com/design/cIcomyuXpNiIPvk3Wa4gwo/Design-System?node-id=0-1&p=f&t=STwAfPD95yE7Ky2X-0)
 - [Unduh APK Pinjemin 1.0.0](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases/download/v1.0.0/pinjemin-android.apk) atau lihat [GitHub Releases](https://github.com/pbp-f-kelompok-3/Pinjemin-mobile/releases).
