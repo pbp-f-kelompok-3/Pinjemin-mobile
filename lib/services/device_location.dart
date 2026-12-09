@@ -5,6 +5,35 @@ import 'package:latlong2/latlong.dart';
 
 import 'auth_service.dart';
 
+const _locationCacheTtl = Duration(minutes: 15);
+LatLng? _cachedPoint;
+DateTime? _cachedAt;
+
+LatLng? get cachedDeviceLocation {
+  final point = _cachedPoint;
+  final at = _cachedAt;
+  if (point == null || at == null) return null;
+  if (DateTime.now().difference(at) >= _locationCacheTtl) {
+    _cachedPoint = null;
+    _cachedAt = null;
+    return null;
+  }
+  return point;
+}
+
+void cacheDeviceLocation(LatLng point) {
+  _cachedPoint = point;
+  _cachedAt = DateTime.now();
+}
+
+void clearCachedDeviceLocation() {
+  _cachedPoint = null;
+  _cachedAt = null;
+}
+
+Future<bool> openDeviceLocationSettings() =>
+    Geolocator.openLocationSettings();
+
 Future<LatLng> currentDeviceLocation() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     throw const ApiException(
@@ -28,7 +57,9 @@ Future<LatLng> currentDeviceLocation() async {
         timeLimit: Duration(seconds: 10),
       ),
     );
-    return LatLng(position.latitude, position.longitude);
+    final point = LatLng(position.latitude, position.longitude);
+    cacheDeviceLocation(point);
+    return point;
   } on TimeoutException {
     throw const ApiException('Deteksi lokasi terlalu lama. Coba lagi.');
   }
