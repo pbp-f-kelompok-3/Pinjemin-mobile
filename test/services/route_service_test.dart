@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:pinjemin_mobile/catalog/catalog_models.dart';
+import 'package:pinjemin_mobile/models/profile.dart';
 import 'package:pinjemin_mobile/models/transaction.dart';
 import 'package:pinjemin_mobile/services/public_area.dart';
 import 'package:pinjemin_mobile/services/route_service.dart';
@@ -202,5 +203,30 @@ void main() {
     expect(parseWhatsAppUri('http://wa.me/6281234567890'), isNull);
     expect(parseWhatsAppUri('https://evil.example/6281234567890'), isNull);
     expect(parseWhatsAppUri('javascript:alert(1)'), isNull);
+  });
+
+  test('extractProfileReviewsFromHtml parses web profile review cards', () {
+    const html = '''
+      <article class="pf-review-card">
+        <div class="pf-review-top">
+          <div>
+            <div class="pf-reviewer-name">Alphard Qodaruddin</div>
+            <div class="pf-review-item-tag">Meminjam: <strong>Binatang</strong></div>
+          </div>
+          <div class="pf-rating-pill">
+            <span class="pf-rating-pill__num">5.0</span>
+          </div>
+        </div>
+        <p class="pf-review-comment">"barang diterima dan berfungsi dengan sesuai"</p>
+        <div class="pf-review-time">31 October 2026 00:33 WIB</div>
+      </article>
+    ''';
+    final reviews = extractProfileReviewsFromHtml(html);
+    expect(reviews.length, 1);
+    expect(reviews.first.reviewerName, 'Alphard Qodaruddin');
+    expect(reviews.first.itemName, 'Binatang');
+    expect(reviews.first.rating, 5);
+    expect(reviews.first.komentar, 'barang diterima dan berfungsi dengan sesuai');
+    expect(reviews.first.formattedDate, '31 October 2026 00:33 WIB');
   });
 }

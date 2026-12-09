@@ -12,7 +12,9 @@ import 'package:pinjemin_mobile/routes/app_router.dart';
 import 'package:pinjemin_mobile/screens/home_screen.dart';
 import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
 import 'package:pinjemin_mobile/screens/lokasi/nearby_items_section.dart';
+import 'package:pinjemin_mobile/models/profile.dart';
 import 'package:pinjemin_mobile/models/transaction.dart';
+import 'package:pinjemin_mobile/screens/profile_screen.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/screens/transaksi/transaction_detail_page.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
@@ -446,4 +448,74 @@ void main() {
       expect(find.text('Beri Rating & Ulasan Pemilik'), findsNothing);
     },
   );
+
+  testWidgets('ProfileScreen displays received reviews with reviewer, item, stars, and comment', (
+    tester,
+  ) async {
+    final base = sampleProfile();
+    final withReviews = Profile(
+      id: base.id,
+      username: base.username,
+      npm: base.npm,
+      fullName: base.fullName,
+      kodeOrg: base.kodeOrg,
+      angkatan: base.angkatan,
+      phone: base.phone,
+      bio: base.bio,
+      location: base.location,
+      photoUrl: base.photoUrl,
+      mode: base.mode,
+      modeLabel: base.modeLabel,
+      isSeller: base.isSeller,
+      isOnboarded: base.isOnboarded,
+      completeness: base.completeness,
+      createdAt: base.createdAt,
+      reputation: const Reputation(rating: 5.0, reviewCount: 2, doneCount: 2),
+      reviews: const [
+        ProfileReview(
+          reviewerName: 'Alphard Qodaruddin',
+          itemName: 'Binatang',
+          rating: 5,
+          komentar: 'barang diterima dan berfungsi dengan sesuai',
+          createdAtLabel: '31 October 2026 00:33 WIB',
+        ),
+        ProfileReview(
+          reviewerName: 'Chelsea Stania',
+          itemName: 'Payung',
+          rating: 4,
+          komentar: 'pengambilan cepat dan ramah',
+          createdAtLabel: '1 November 2026 09:10 WIB',
+        ),
+      ],
+    );
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        const ProfileScreen(),
+        request: FakeCookieRequest(),
+        session: SessionProvider()..setProfile(withReviews),
+      ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Lihat semua ulasan (2)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Lihat semua ulasan (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alphard Qodaruddin'), findsOneWidget);
+    expect(find.text('Chelsea Stania'), findsNothing);
+    expect(
+      find.text('"barang diterima dan berfungsi dengan sesuai"'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Lihat semua ulasan (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Semua ulasan (2)'), findsOneWidget);
+    expect(find.text('Chelsea Stania'), findsOneWidget);
+    expect(find.text('"pengambilan cepat dan ramah"'), findsOneWidget);
+  });
 }

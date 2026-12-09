@@ -24,6 +24,8 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggingOut = false;
   bool _switchingMode = false;
+  List<ProfileReview>? _fallbackReviews;
+  bool _loadingReviews = false;
 
   @override
   void initState() {
@@ -37,11 +39,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final session = context.read<SessionProvider>();
     if (!session.isLoggedIn) return;
     final auth = AuthService(context.read<CookieRequest>());
+    Profile? latest = session.profile;
     try {
       final profile = await privateRequest(context, auth.fetchProfile);
-      if (mounted) session.setProfile(profile);
+      if (mounted) {
+        session.setProfile(profile);
+        latest = profile;
+      }
     } catch (_) {
       // Keep the cached profile
+    }
+    if (!mounted || latest == null) return;
+    if (latest.reviews.isEmpty && latest.reputation.reviewCount > 0) {
+      await _loadFallbackReviews(auth);
+    }
+  }
+
+  Future<void> _loadFallbackReviews(AuthService auth) async {
+    if (_loadingReviews) return;
+    setState(() => _loadingReviews = true);
+    try {
+      final reviews = await auth.fetchProfileReviews();
+      if (mounted) {
+        setState(() {
+          _fallbackReviews = reviews;
+          _loadingReviews = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingReviews = false);
     }
   }
 
@@ -130,6 +156,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _CompletenessCard(completeness: profile.completeness),
                 const SizedBox(height: 16),
                 _ReputationCard(reputation: profile.reputation),
+                if (profile.reviews.isNotEmpty ||
+                    (_fallbackReviews?.isNotEmpty ?? false) ||
+                    _loadingReviews) ...[
+                  const SizedBox(height: 16),
+                  _ReviewsCard(
+                    reviews: profile.reviews.isNotEmpty
+                        ? profile.reviews
+                        : (_fallbackReviews ?? const []),
+                    loading: _loadingReviews,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _AboutCard(
                   profile: profile,
@@ -583,6 +620,260 @@ class _InfoRow extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewsCard extends StatelessWidget {
+  const _ReviewsCard({required this.reviews, required this.loading});
+
+  static const _previewLimit = 1;
+  final List<ProfileReview> reviews;
+  final bool loading;
+
+  void _showAllReviews(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final brand = theme.extension<PinjeminColors>()!;
+    final isDark = theme.brightness == Brightness.dark;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        minChildSize: 0.45,
+        maxChildSize: 0.94,
+        builder: (_, controller) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Semua ulasan (${reviews.length})',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                itemCount: reviews.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (_, index) => _ReviewTile(
+                  review: reviews[index],
+                  colors: colors,
+                  brand: brand,
+                  isDark: isDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final brand = theme.extension<PinjeminColors>()!;
+    final isDark = theme.brightness == Brightness.dark;
+    final preview = reviews.take(_previewLimit).toList(growable: false);
+    final hasMore = reviews.length > _previewLimit;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Ulasan', style: theme.textTheme.titleMedium),
+                ),
+                if (reviews.isNotEmpty)
+                  Text(
+                    '${reviews.length} ulasan',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: brand.mutedText,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (loading && reviews.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(),
+              )
+            else ...[
+              for (var i = 0; i < preview.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _ReviewTile(
+                  review: preview[i],
+                  colors: colors,
+                  brand: brand,
+                  isDark: isDark,
+                ),
+              ],
+              if (hasMore) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _showAllReviews(context),
+                  icon: const Icon(Icons.reviews_outlined, size: 18),
+                  label: Text('Lihat semua ulasan (${reviews.length})'),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewTile extends StatelessWidget {
+  const _ReviewTile({
+    required this.review,
+    required this.colors,
+    required this.brand,
+    required this.isDark,
+  });
+
+  final ProfileReview review;
+  final ColorScheme colors;
+  final PinjeminColors brand;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pillBg = isDark
+        ? const Color(0xFF2B2616)
+        : const Color(0xFFFFFBEB);
+    final pillBorder = isDark
+        ? const Color(0xFF53451A)
+        : const Color(0xFFFDE68A);
+    final dateText = review.formattedDate;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      review.reviewerName,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        text: 'Meminjam: ',
+                        children: [
+                          TextSpan(
+                            text: review.itemName,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: brand.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: pillBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var s = 1; s <= 5; s++)
+                      Icon(
+                        s <= review.rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 13,
+                        color: s <= review.rating
+                            ? const Color(0xFFFFC400)
+                            : colors.outline,
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${review.rating}.0',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFFF3D43B)
+                            : const Color(0xFF92400E),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '"${review.komentar}"',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface,
+            ),
+          ),
+          if (dateText.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              dateText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: brand.mutedText,
+              ),
+            ),
+          ],
         ],
       ),
     );

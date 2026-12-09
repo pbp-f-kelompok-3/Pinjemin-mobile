@@ -25,6 +25,7 @@ class Profile {
     required this.completeness,
     required this.createdAt,
     this.reputation = const Reputation(),
+    this.reviews = const [],
   });
 
   final int id;
@@ -46,6 +47,7 @@ class Profile {
   final Completeness completeness;
   final DateTime createdAt;
   final Reputation reputation;
+  final List<ProfileReview> reviews;
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
         id: json['id'],
@@ -69,6 +71,13 @@ class Profile {
         completeness: Completeness.fromJson(json['completeness']),
         createdAt: DateTime.parse(json['created_at']),
         reputation: Reputation.fromJson(json['reputation']),
+        reviews: switch (json['reviews']) {
+          final List<dynamic> list => list
+              .map(ProfileReview.fromJson)
+              .whereType<ProfileReview>()
+              .toList(growable: false),
+          _ => const [],
+        },
       );
 
   Map<String, dynamic> toJson() => {
@@ -90,6 +99,7 @@ class Profile {
         'completeness': completeness.toJson(),
         'created_at': createdAt.toIso8601String(),
         'reputation': reputation.toJson(),
+        'reviews': reviews.map((r) => r.toJson()).toList(),
       };
 
   /// Name shown in the UI; SSO accounts always have a username, not always a full name.
@@ -156,4 +166,160 @@ class CompletenessCheck {
       CompletenessCheck(label: json['label'], done: json['done']);
 
   Map<String, dynamic> toJson() => {'label': label, 'done': done};
+}
+
+class ProfileReview {
+  const ProfileReview({
+    required this.reviewerName,
+    required this.itemName,
+    required this.rating,
+    required this.komentar,
+    this.createdAt,
+    this.createdAtLabel,
+  });
+
+  final String reviewerName;
+  final String itemName;
+  final int rating;
+  final String komentar;
+  final DateTime? createdAt;
+  final String? createdAtLabel;
+
+  String get formattedDate {
+    if (createdAtLabel != null && createdAtLabel!.trim().isNotEmpty) {
+      return createdAtLabel!.trim();
+    }
+    final instant = createdAt;
+    if (instant == null) return '';
+    final wib = instant.toUtc().add(const Duration(hours: 7));
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${wib.day} ${months[wib.month - 1]} ${wib.year} '
+        '${two(wib.hour)}:${two(wib.minute)} WIB';
+  }
+
+  static ProfileReview? fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final reviewer = (value['reviewer_name'] as String? ?? '').trim();
+    final item = (value['item_name'] as String? ?? '').trim();
+    final komentar = (value['komentar'] as String? ?? '').trim();
+    final rawRating = value['rating'];
+    final rating = rawRating is num ? rawRating.toInt() : null;
+    if (reviewer.isEmpty ||
+        komentar.isEmpty ||
+        rating == null ||
+        rating < 1 ||
+        rating > 5) {
+      return null;
+    }
+    final rawCreated = value['created_at'];
+    return ProfileReview(
+      reviewerName: reviewer,
+      itemName: item.isEmpty ? 'Barang Pinjemin' : item,
+      rating: rating,
+      komentar: komentar,
+      createdAt: rawCreated is String ? DateTime.tryParse(rawCreated) : null,
+      createdAtLabel: value['created_at_label'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'reviewer_name': reviewerName,
+        'item_name': itemName,
+        'rating': rating,
+        'komentar': komentar,
+        if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+        if (createdAtLabel != null) 'created_at_label': createdAtLabel,
+      };
+}
+
+final _reviewCardPattern = RegExp(
+  r'''<article\b[^>]*class=["'][^"']*pf-review-card[^"']*["'][^>]*>([\s\S]*?)</article>''',
+  caseSensitive: false,
+);
+final _reviewerNamePattern = RegExp(
+  r'''class=["']pf-reviewer-name["'][^>]*>([\s\S]*?)</div>''',
+  caseSensitive: false,
+);
+final _reviewItemPattern = RegExp(
+  r'''class=["']pf-review-item-tag["'][^>]*>[\s\S]*?<strong>([\s\S]*?)</strong>''',
+  caseSensitive: false,
+);
+final _reviewRatingPattern = RegExp(
+  r'''class=["']pf-rating-pill__num["'][^>]*>\s*(\d)''',
+  caseSensitive: false,
+);
+final _reviewCommentPattern = RegExp(
+  r'''class=["']pf-review-comment["'][^>]*>([\s\S]*?)</p>''',
+  caseSensitive: false,
+);
+final _reviewTimePattern = RegExp(
+  r'''class=["']pf-review-time["'][^>]*>([\s\S]*?)</div>''',
+  caseSensitive: false,
+);
+
+String _decodeHtmlEntities(String text) => text
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .trim();
+
+List<ProfileReview> extractProfileReviewsFromHtml(String html) {
+  final results = <ProfileReview>[];
+  for (final match in _reviewCardPattern.allMatches(html)) {
+    final block = match.group(1) ?? '';
+    final reviewer = _decodeHtmlEntities(
+      _reviewerNamePattern.firstMatch(block)?.group(1) ?? '',
+    );
+    final itemName = _decodeHtmlEntities(
+      _reviewItemPattern.firstMatch(block)?.group(1) ?? '',
+    );
+    final rating = int.tryParse(
+      _reviewRatingPattern.firstMatch(block)?.group(1) ?? '',
+    );
+    var comment = _decodeHtmlEntities(
+      _reviewCommentPattern.firstMatch(block)?.group(1) ?? '',
+    );
+    if (comment.startsWith('"') &&
+        comment.endsWith('"') &&
+        comment.length >= 2) {
+      comment = comment.substring(1, comment.length - 1).trim();
+    }
+    final timeLabel = _decodeHtmlEntities(
+      _reviewTimePattern.firstMatch(block)?.group(1) ?? '',
+    );
+    if (reviewer.isEmpty ||
+        comment.isEmpty ||
+        rating == null ||
+        rating < 1 ||
+        rating > 5) {
+      continue;
+    }
+    results.add(
+      ProfileReview(
+        reviewerName: reviewer,
+        itemName: itemName.isEmpty ? 'Barang Pinjemin' : itemName,
+        rating: rating,
+        komentar: comment,
+        createdAtLabel: timeLabel.isEmpty ? null : timeLabel,
+      ),
+    );
+  }
+  return results;
 }

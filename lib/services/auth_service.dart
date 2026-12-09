@@ -270,6 +270,36 @@ class AuthService {
     }
   }
 
+  /// Membaca daftar ulasan diterima dari halaman aktivitas profil web
+  /// `/akun/profil/aktivitas/?tab=reviews` sebagai fallback bila server PWS
+  /// belum menyertakan array `reviews` di `/akun/api/me/`.
+  Future<List<ProfileReview>> fetchProfileReviews({http.Client? client}) async {
+    await request.init();
+    final ownClient = client == null;
+    final httpClient = client ?? http.Client();
+    try {
+      final uri = Uri.parse('$baseUrl/akun/profil/aktivitas/?tab=reviews');
+      final outgoing = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers['Accept'] = 'text/html';
+      if (!kIsWeb) {
+        final cookie = request.headers['cookie'];
+        if (cookie != null) outgoing.headers['Cookie'] = cookie;
+      }
+      final response = await httpClient
+          .send(outgoing)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) return const [];
+      final html = utf8.decode(response.bodyBytes, allowMalformed: true);
+      return extractProfileReviewsFromHtml(html);
+    } on Exception {
+      return const [];
+    } finally {
+      if (ownClient) httpClient.close();
+    }
+  }
+
   /// Ends the Django session before clearing its local copy.
   Future<void> logout({http.Client? client}) async {
     await request.init();
