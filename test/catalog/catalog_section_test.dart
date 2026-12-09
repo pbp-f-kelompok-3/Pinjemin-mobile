@@ -645,10 +645,13 @@ void main() {
         enableWebPickupFallback: true,
       );
       await tester.pumpAndSettle();
+      expect(find.text(missingArea), findsNothing);
+      expect(find.text('Kutek UI'), findsOneWidget);
+      expect(find.text('SR Royal Kost & Kontrakan'), findsNothing);
       await tapText(tester, 'Barang 1');
 
-      expect(find.text(missingArea), findsOneWidget);
-      expect(find.text('Area perkiraan penjemputan'), findsOneWidget);
+      expect(find.text(missingArea), findsNothing);
+      expect(find.text('Kutek UI'), findsNWidgets(2));
       expect(find.text('SR Royal Kost & Kontrakan'), findsNothing);
       expect(find.text('Titik Lokasi Penjemputan'), findsOneWidget);
       expect(find.byType(LocationMap), findsOneWidget);

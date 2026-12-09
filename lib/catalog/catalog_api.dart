@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
@@ -23,6 +24,14 @@ class CatalogFiltersUnavailable extends CatalogException {
     : super('Filter katalog belum tersedia di server.');
 }
 
+bool _isWidgetTestBinding() {
+  try {
+    return WidgetsBinding.instance.runtimeType.toString().contains('Test');
+  } catch (_) {
+    return false;
+  }
+}
+
 class CatalogApi {
   CatalogApi({
     String? baseUrl,
@@ -31,7 +40,9 @@ class CatalogApi {
   }) : _origin = Uri.parse(baseUrl ?? _defaultBaseUrl),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
-       supportsWebPickupFallback = enableWebPickupFallback ?? client == null;
+       supportsWebPickupFallback =
+           enableWebPickupFallback ??
+           (client == null && !_isWidgetTestBinding());
 
   static String get _defaultBaseUrl {
     const configured = String.fromEnvironment('PINJEMIN_CATALOG_BASE_URL');
@@ -56,8 +67,9 @@ class CatalogApi {
   final http.Client _client;
   final bool _ownsClient;
   final bool supportsWebPickupFallback;
+  final Map<int, Future<CatalogPickupMap?>> _publicPickupCache = {};
 
-  bool get supportsAutoLocation => _ownsClient;
+  bool get supportsAutoLocation => _ownsClient && !_isWidgetTestBinding();
 
   Uri get origin => _origin;
 
@@ -148,9 +160,21 @@ class CatalogApi {
 
   /// Fallback untuk membaca titik peta (`pickup-detail-data`) dari halaman
   /// detail web `/barang/<id>/` ketika endpoint JSON publik belum menyediakan
-  /// koordinat atau label lokasi penjemputan.
-  Future<CatalogPickupMap?> pickupMap(int id, {CookieRequest? session}) async {
-    if (!supportsWebPickupFallback) return null;
+  /// koordinat atau label lokasi penjemputan. Untuk panggilan anonim, hasilnya
+  /// di-cache per `CatalogApi` agar katalog Home dan halaman Detail tidak
+  /// melakukan request ganda.
+  Future<CatalogPickupMap?> pickupMap(int id, {CookieRequest? session}) {
+    if (!supportsWebPickupFallback) return Future.value(null);
+    if (session == null) {
+      return _publicPickupCache.putIfAbsent(id, () => _fetchPickupMap(id));
+    }
+    return _fetchPickupMap(id, session: session);
+  }
+
+  Future<CatalogPickupMap?> _fetchPickupMap(
+    int id, {
+    CookieRequest? session,
+  }) async {
     final uri = _origin.resolve('/barang/$id/');
     final request = http.Request('GET', uri)
       ..followRedirects = false

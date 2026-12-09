@@ -152,12 +152,19 @@ class CatalogPickupMap {
     r'''<script\b[^>]*\bid=["']pickup-detail-data["'][^>]*>([\s\S]*?)</script>''',
     caseSensitive: false,
   );
+  static final _orderScriptPattern = RegExp(
+    r'''<script\b[^>]*\bid=["']order-pickup-data["'][^>]*>([\s\S]*?)</script>''',
+    caseSensitive: false,
+  );
 
   final String? label;
   final LatLng point;
   final bool isApproximate;
 
-  static CatalogPickupMap? fromJson(Object? value) {
+  static CatalogPickupMap? fromJson(
+    Object? value, {
+    bool defaultApproximate = true,
+  }) {
     if (value is! Map<String, dynamic>) return null;
     final lat = value['latitude'];
     final lng = value['longitude'];
@@ -176,7 +183,7 @@ class CatalogPickupMap {
     return CatalogPickupMap._(
       label: _nonBlank(value['label']),
       point: LatLng(latitude, longitude),
-      isApproximate: approx is bool ? approx : true,
+      isApproximate: approx is bool ? approx : defaultApproximate,
     );
   }
 
@@ -187,6 +194,18 @@ class CatalogPickupMap {
     if (raw == null || raw.isEmpty) return null;
     try {
       return fromJson(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static CatalogPickupMap? fromOrderHtml(String html) {
+    final match = _orderScriptPattern.firstMatch(html);
+    if (match == null) return null;
+    final raw = match.group(1)?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return fromJson(jsonDecode(raw), defaultApproximate: false);
     } on FormatException {
       return null;
     }

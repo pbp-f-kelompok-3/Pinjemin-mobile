@@ -14,6 +14,7 @@ import 'package:pinjemin_mobile/screens/lokasi/location_map.dart';
 import 'package:pinjemin_mobile/screens/lokasi/nearby_items_section.dart';
 import 'package:pinjemin_mobile/screens/transaksi/daftar_transaksi_page.dart';
 import 'package:pinjemin_mobile/services/auth_service.dart' show kBaseUrl;
+import 'package:pinjemin_mobile/services/device_location.dart';
 import 'package:pinjemin_mobile/services/location_api.dart';
 import 'package:pinjemin_mobile/services/session_provider.dart';
 import 'package:pinjemin_mobile/services/theme_provider.dart';
@@ -253,5 +254,77 @@ void main() {
       tester.widget<LocationMap>(find.byType(LocationMap)).radiusMeters,
       2000.0,
     );
+  });
+
+  testWidgets('tapping a nearby item navigates directly to CatalogDetail', (
+    tester,
+  ) async {
+    addTearDown(clearCachedDeviceLocation);
+    final locationClient = MockClient((_) async {
+      return http.Response(
+        jsonEncode({
+          'items': [
+            {
+              'id': 7,
+              'name': 'Tripod Mini',
+              'price': 'Rp 10.000/hari',
+              'area': 'Kukusan',
+              'distance_km': 0.5,
+              'latitude': -6.362,
+              'longitude': 106.828,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(locationClient.close);
+    final locationApi = LocationApi(
+      FakeCookieRequest(),
+      baseUrl: 'https://nearby-tap.pinjemin.test',
+      client: locationClient,
+    );
+    addTearDown(locationApi.close);
+
+    final catalogClient = MockClient((request) async {
+      if (request.url.path == '${catalogPath}7/') {
+        return detail(
+          7,
+          overrides: {
+            'nama': 'Tripod Mini',
+            'area_penjemputan': 'Kutek UI',
+          },
+        );
+      }
+      throw StateError('Unexpected request: ${request.url}');
+    });
+    addTearDown(catalogClient.close);
+    final catalogApi = CatalogApi(baseUrl: kBaseUrl, client: catalogClient);
+    addTearDown(catalogApi.close);
+
+    await pumpSettled(
+      tester,
+      wrapWithApp(
+        Scaffold(
+          body: ListView(
+            children: [
+              NearbyItemsSection(
+                api: locationApi,
+                catalogApi: catalogApi,
+                position: const LatLng(-6.3621, 106.8279),
+              ),
+            ],
+          ),
+        ),
+        request: FakeCookieRequest(),
+      ),
+    );
+
+    await tester.tap(find.text('Tripod Mini'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detail barang'), findsOneWidget);
+    expect(find.text('Tripod Mini'), findsOneWidget);
+    expect(find.text('Kutek UI'), findsOneWidget);
   });
 }

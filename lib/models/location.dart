@@ -25,6 +25,7 @@ class PickupLocation {
 
 class NearbyItem {
   const NearbyItem({
+    this.id,
     required this.name,
     required this.price,
     required this.area,
@@ -34,6 +35,7 @@ class NearbyItem {
 
   factory NearbyItem.fromJson(Map<String, dynamic> data) {
     return NearbyItem(
+      id: data['id'] is int ? data['id'] as int : null,
       name: data['name'] as String,
       price: data['price'] as String,
       area: data['area'] as String,
@@ -42,6 +44,7 @@ class NearbyItem {
     );
   }
 
+  final int? id;
   final String name;
   final String price;
   final String area;

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:pinjemin_mobile/catalog/catalog_models.dart';
+import 'package:pinjemin_mobile/services/public_area.dart';
 import 'package:pinjemin_mobile/services/route_service.dart';
 
 void main() {
@@ -150,5 +152,40 @@ void main() {
     expect(fallbackRoute.points.last, kutek);
     expect(fallbackRoute.distanceMeters, greaterThan(0));
     expect(fallbackRoute.steps, isNotEmpty);
+  });
+
+  test('resolvePublicAreaFromPoint maps rounded coordinates to safe public zones', () {
+    expect(
+      resolvePublicAreaFromPoint(const LatLng(-6.3648, 106.8246)),
+      'Kutek UI',
+    );
+    expect(
+      resolvePublicAreaFromPoint(const LatLng(-6.3690, 106.8323)),
+      'Pondok Cina',
+    );
+    expect(
+      resolvePublicAreaFromPoint(const LatLng(-6.3645, 106.8286)),
+      'Kampus UI Depok',
+    );
+    expect(
+      resolvePublicAreaFromPoint(const LatLng(-6.3568, 106.8229)),
+      'Srengseng Sawah',
+    );
+    expect(
+      resolvePublicAreaFromPoint(const LatLng(-6.9175, 107.6191)),
+      'Area perkiraan tersedia',
+    );
+  });
+
+  test('CatalogPickupMap.fromOrderHtml parses order-pickup-data as exact point', () {
+    const html =
+        '<script id="order-pickup-data" type="application/json">'
+        '{"label":"Gerbang Kutek","latitude":-6.3646,"longitude":106.8235}'
+        '</script>';
+    final parsed = CatalogPickupMap.fromOrderHtml(html);
+    expect(parsed, isNotNull);
+    expect(parsed!.label, 'Gerbang Kutek');
+    expect(parsed.point, const LatLng(-6.3646, 106.8235));
+    expect(parsed.isApproximate, isFalse);
   });
 }

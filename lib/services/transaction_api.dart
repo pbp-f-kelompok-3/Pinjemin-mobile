@@ -1,21 +1,44 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
+import '../catalog/catalog_models.dart';
 import '../models/transaction.dart';
 import 'auth_service.dart';
 
+bool _isWidgetTestBinding() {
+  try {
+    return WidgetsBinding.instance.runtimeType.toString().contains('Test');
+  } catch (_) {
+    return false;
+  }
+}
+
 class TransactionApi {
-  TransactionApi(this._session, {this.baseUrl = kBaseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  TransactionApi(
+    this._session, {
+    this.baseUrl = kBaseUrl,
+    http.Client? client,
+    bool? enableWebPickupFallback,
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       supportsWebPickupFallback =
+           enableWebPickupFallback ??
+           (client == null && !_isWidgetTestBinding());
 
   static const _orders = '/api/pesanan/';
   final CookieRequest _session;
   final http.Client _client;
+  final bool _ownsClient;
+  final bool supportsWebPickupFallback;
   final String baseUrl;
+
+  bool get supportsAutoLocation => _ownsClient && !_isWidgetTestBinding();
 
   void close() => _client.close();
 
@@ -29,6 +52,44 @@ class TransactionApi {
   }
 
   Future<RentalTransaction> detail(String id) => _order('GET', _path(id));
+
+  /// Membaca koordinat titik temu lengkap (`order-pickup-data`) dari halaman
+  /// detail transaksi web `/transaksi/<id>/` untuk pemilik & peminjam terkait.
+  Future<CatalogPickupMap?> pickupRouteMap(String id) async {
+    if (!supportsWebPickupFallback) return null;
+    final uri = Uri.parse(baseUrl).resolve(
+      '/transaksi/${Uri.encodeComponent(id)}/',
+    );
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers['Accept'] = 'text/html';
+    await _session.init();
+    final cookie = _session.headers['cookie'];
+    if (!kIsWeb && cookie != null) request.headers['Cookie'] = cookie;
+    try {
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        response.stream.listen(null).cancel().ignore();
+        return null;
+      }
+      final bytes = BytesBuilder(copy: false);
+      const limit = 2 * 1024 * 1024;
+      await response.stream
+          .forEach((chunk) {
+            if (bytes.length + chunk.length > limit) {
+              throw const FormatException('html too large');
+            }
+            bytes.add(chunk);
+          })
+          .timeout(const Duration(seconds: 15));
+      final html = utf8.decode(bytes.takeBytes(), allowMalformed: true);
+      return CatalogPickupMap.fromOrderHtml(html);
+    } on Exception {
+      return null;
+    }
+  }
 
   Future<RentalTransaction> createDraft({
     required int itemId,

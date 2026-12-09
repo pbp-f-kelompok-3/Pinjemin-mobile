@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,6 +10,12 @@ const _locationCacheTtl = Duration(minutes: 15);
 LatLng? _cachedPoint;
 DateTime? _cachedAt;
 
+/// Notifier bersama agar aktivasi lokasi di satu halaman (Home, Nearby, atau
+/// Detail Barang) otomatis tersinkron ke seluruh layar lain.
+final ValueNotifier<LatLng?> deviceLocationNotifier = ValueNotifier<LatLng?>(
+  null,
+);
+
 LatLng? get cachedDeviceLocation {
   final point = _cachedPoint;
   final at = _cachedAt;
@@ -16,6 +23,7 @@ LatLng? get cachedDeviceLocation {
   if (DateTime.now().difference(at) >= _locationCacheTtl) {
     _cachedPoint = null;
     _cachedAt = null;
+    deviceLocationNotifier.value = null;
     return null;
   }
   return point;
@@ -24,11 +32,17 @@ LatLng? get cachedDeviceLocation {
 void cacheDeviceLocation(LatLng point) {
   _cachedPoint = point;
   _cachedAt = DateTime.now();
+  if (deviceLocationNotifier.value != point) {
+    deviceLocationNotifier.value = point;
+  }
 }
 
 void clearCachedDeviceLocation() {
   _cachedPoint = null;
   _cachedAt = null;
+  if (deviceLocationNotifier.value != null) {
+    deviceLocationNotifier.value = null;
+  }
 }
 
 Future<bool> openDeviceLocationSettings() =>

@@ -43,12 +43,28 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _locationApi = LocationApi(context.read<CookieRequest>());
+    deviceLocationNotifier.addListener(_onSharedLocationChanged);
+    final cached = cachedDeviceLocation;
+    if (cached != null) {
+      _position = cached;
+      _detectedAt = DateTime.now();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncPosition(cached);
+      });
+    }
   }
 
   @override
   void dispose() {
+    deviceLocationNotifier.removeListener(_onSharedLocationChanged);
     _locationApi.close();
     super.dispose();
+  }
+
+  void _onSharedLocationChanged() {
+    final shared = deviceLocationNotifier.value;
+    if (!mounted || shared == null || shared == _position) return;
+    _syncPosition(shared);
   }
 
   Future<void> _showLocation() async {
@@ -434,6 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, constraints) {
                 final nearby = NearbyItemsSection(
                   api: _locationApi,
+                  catalogApi: widget.catalogApi,
                   position: _position,
                   onPositionUpdated: _syncPosition,
                 );

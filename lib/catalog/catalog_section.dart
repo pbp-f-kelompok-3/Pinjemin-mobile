@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../main.dart';
+import '../services/device_location.dart';
+import '../services/public_area.dart';
+import '../services/route_service.dart';
 import '../services/session_provider.dart';
 
 import 'catalog_api.dart';
@@ -541,25 +545,10 @@ class _CatalogItemCard extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 15,
-                              color: brand.mutedText,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                item.areaLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: brand.mutedText,
-                                ),
-                              ),
-                            ),
-                          ],
+                        _CatalogAreaRow(
+                          item: item,
+                          api: api,
+                          brand: brand,
                         ),
                         const SizedBox(height: 8),
                         SizedBox(
@@ -619,6 +608,106 @@ class _CatalogItemCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _CatalogAreaRow extends StatefulWidget {
+  const _CatalogAreaRow({
+    required this.item,
+    required this.api,
+    required this.brand,
+  });
+
+  final CatalogItem item;
+  final CatalogApi api;
+  final PinjeminColors brand;
+
+  @override
+  State<_CatalogAreaRow> createState() => _CatalogAreaRowState();
+}
+
+class _CatalogAreaRowState extends State<_CatalogAreaRow> {
+  Future<CatalogPickupMap?>? _pickupFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initLookup();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CatalogAreaRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.api != widget.api ||
+        oldWidget.item.areaPenjemputan != widget.item.areaPenjemputan) {
+      _initLookup();
+    }
+  }
+
+  void _initLookup() {
+    if (widget.item.areaPenjemputan == null &&
+        widget.api.supportsWebPickupFallback) {
+      _pickupFuture = widget.api.pickupMap(widget.item.id);
+    } else {
+      _pickupFuture = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    Widget buildRow(String text) => Row(
+      children: [
+        Icon(
+          Icons.location_on_outlined,
+          size: 15,
+          color: widget.brand.mutedText,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: widget.brand.mutedText,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final future = _pickupFuture;
+    if (future == null) {
+      return buildRow(widget.item.areaLabel);
+    }
+
+    return FutureBuilder<CatalogPickupMap?>(
+      future: future,
+      builder: (context, snapshot) {
+        final pickupMap = snapshot.data;
+        if (pickupMap == null) {
+          return buildRow(
+            snapshot.connectionState == ConnectionState.done
+                ? widget.item.areaLabel
+                : 'Memuat area…',
+          );
+        }
+        final publicArea = resolvePublicAreaFromPoint(pickupMap.point);
+        return ValueListenableBuilder<LatLng?>(
+          valueListenable: deviceLocationNotifier,
+          builder: (context, userPos, _) {
+            if (userPos == null) return buildRow(publicArea);
+            final dist = formatRouteDistance(
+              haversineMeters(userPos, pickupMap.point),
+            );
+            return buildRow('$publicArea · ~$dist');
+          },
+        );
+      },
     );
   }
 }

@@ -3,10 +3,12 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../catalog/catalog_models.dart';
 import '../../models/transaction.dart';
 import '../../services/auth_service.dart';
 import '../../services/private_request.dart';
 import '../../services/transaction_api.dart';
+import '../lokasi/pickup_route_card.dart';
 
 const _wib = Duration(hours: 7);
 
@@ -37,6 +39,27 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
   bool _awaitingPayment = false;
   bool _currentData = false;
   String? _message;
+  Future<CatalogPickupMap?>? _pickupMapFuture;
+  String? _pickupMapOrderId;
+  String? _pickupMapStatus;
+
+  void _ensurePickupMap() {
+    if (!_api.supportsWebPickupFallback ||
+        _order.normalizedStatus == 'draft') {
+      _pickupMapFuture = null;
+      return;
+    }
+    if (_pickupMapFuture != null &&
+        _pickupMapOrderId == _order.id &&
+        _pickupMapStatus == _order.normalizedStatus) {
+      return;
+    }
+    _pickupMapOrderId = _order.id;
+    _pickupMapStatus = _order.normalizedStatus;
+    _pickupMapFuture = _api
+        .pickupRouteMap(_order.id)
+        .catchError((_) => null);
+  }
 
   bool get _isCurrent => mounted && ModalRoute.of(context)?.isCurrent == true;
 
@@ -89,6 +112,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
       _order = order;
       _message = order.warning;
       _currentData = true;
+      _ensurePickupMap();
     });
   }
 
@@ -217,6 +241,23 @@ class _TransactionDetailPageState extends State<TransactionDetailPage>
                     Expanded(flex: 2, child: Text(field.value)),
                   ],
                 ),
+              ),
+            if (_pickupMapFuture case final future?)
+              FutureBuilder<CatalogPickupMap?>(
+                future: future,
+                builder: (context, snapshot) {
+                  final pickupMap = snapshot.data;
+                  if (pickupMap == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 16),
+                    child: PickupRouteCard(
+                      pickupMap: pickupMap,
+                      title: 'Rute Lokasi Penjemputan',
+                      areaTitle: _order.pickupLocation ?? pickupMap.label,
+                      autoActivateLocation: _api.supportsAutoLocation,
+                    ),
+                  );
+                },
               ),
             if (_message case final message?) Text(message),
             if (_busy) const LinearProgressIndicator(),

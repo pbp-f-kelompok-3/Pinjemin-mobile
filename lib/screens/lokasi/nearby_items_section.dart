@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../catalog/catalog_api.dart';
+import '../../catalog/catalog_detail.dart';
 import '../../models/location.dart';
 import '../../services/auth_service.dart';
 import '../../services/device_location.dart';
@@ -11,11 +13,13 @@ class NearbyItemsSection extends StatefulWidget {
   const NearbyItemsSection({
     super.key,
     required this.api,
+    this.catalogApi,
     this.position,
     this.onPositionUpdated,
   });
 
   final LocationApi api;
+  final CatalogApi? catalogApi;
   final LatLng? position;
   final ValueChanged<LatLng>? onPositionUpdated;
 
@@ -31,18 +35,29 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
   List<NearbyItem>? _items;
   String? _error;
 
+  late final CatalogApi _catalogApi;
+  late final bool _ownsCatalogApi;
+
   @override
   bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
+    _ownsCatalogApi = widget.catalogApi == null;
+    _catalogApi = widget.catalogApi ?? CatalogApi();
     _position = widget.position;
     if (_position != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _search();
       });
     }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsCatalogApi) _catalogApi.close();
+    super.dispose();
   }
 
   @override
@@ -95,14 +110,16 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
     final items = _items;
     final unlocked = _position != null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.outlineVariant),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -187,6 +204,50 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
                           ),
                         ),
                         const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.my_location,
+                                  size: 14,
+                                  color: colors.tertiary,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Lokasimu',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.place,
+                                  size: 15,
+                                  color: colors.error,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Barang terdekat',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         LocationMap(
                           key: ValueKey((_position, _radius)),
                           initialCenter: _position!,
@@ -227,16 +288,40 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
                             for (final item in items)
                               ListTile(
                                 contentPadding: EdgeInsets.zero,
+                                onTap: item.id == null
+                                    ? null
+                                    : () => Navigator.of(context).push<void>(
+                                        MaterialPageRoute(
+                                          builder: (_) => CatalogDetail(
+                                            api: _catalogApi,
+                                            id: item.id!,
+                                          ),
+                                        ),
+                                      ),
                                 leading: const Icon(Icons.place_outlined),
                                 title: Text(item.name),
                                 subtitle: Text(
                                   '${item.area} · ${item.distanceKm.toStringAsFixed(2)} km',
                                 ),
-                                trailing: Text(
-                                  item.price,
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      item.price,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    if (item.id != null) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right,
+                                        size: 18,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                           ],
@@ -246,6 +331,7 @@ class _NearbyItemsSectionState extends State<NearbyItemsSection>
             ),
           ),
         ],
+        ),
       ),
     );
   }
